@@ -9,6 +9,9 @@ export interface TouchControlsOptions {
  * 触屏操作层。实例归 GameScene 所有，随 HudLayer 一起销毁。
  * 不监听任何全局事件，所有监听器都挂在自己的 DOM 上，移除容器即完成清理。
  *
+ * D-pad：整个九宫格都是触摸区，按落点所在格判定方向，四角为斜向；
+ * 上两角在斜向前进时显示专用行进图标。
+ *
  * 飞行操作：飞行时中心键换成飞行精灵；
  * 只有按住中心键时，D-pad 上/下才临时换成"飞上/飞下"并上下拖动升降，
  * 松开后恢复前进/后退。
@@ -24,6 +27,10 @@ export class TouchControls {
 
     private forwardBtn!: HTMLElement
     private backwardBtn!: HTMLElement
+    private leftBtn!: HTMLElement
+    private rightBtn!: HTMLElement
+    private cornerTL!: HTMLElement
+    private cornerTR!: HTMLElement
     private centerBtn!: HTMLElement
     private dpad!: HTMLElement
 
@@ -76,9 +83,7 @@ export class TouchControls {
 
         const imgSize = 256 * scale
         const btnSize = 22 * scale
-        const jumpSize = 18 * scale
         const padSize = btnSize * 3
-        const centerOffset = (22 + 2) * scale
 
         // 右上角暂停键
         const pauseSize = 18 * scale
@@ -140,12 +145,12 @@ export class TouchControls {
             }
             
             .dpad-center { 
-                width: ${jumpSize}px; height: ${jumpSize}px; 
-                top: ${centerOffset}px; left: ${centerOffset}px; 
-                background-position: ${-108 * scale}px ${-111 * scale}px; 
+                width: ${btnSize}px; height: ${btnSize}px; 
+                top: ${btnSize}px; left: ${btnSize}px; 
+                background-position: ${-(108 - 2) * scale}px ${-(111 - 2) * scale}px; 
             }
             .dpad-center.flying {
-                background-position: ${-108 * scale}px ${-137 * scale}px;
+                background-position: ${-(108 - 2) * scale}px ${-(137 - 2) * scale}px;
             }
 
             /* 飞行态：前进/后退槽位显示飞上/飞下，仅作视觉提示 */
@@ -154,6 +159,24 @@ export class TouchControls {
             }
             .dpad-backward.dpad-fly-down {
                 background-position: ${-(82 - 2) * scale}px ${-(135 - 2) * scale}px;
+            }
+
+            /* 左上/右上角：斜向（前进+左/右）行进时才出现的提示图标，平时不可见也不吃触摸 */
+            .dpad-corner {
+                width: ${btnSize}px; height: ${btnSize}px;
+                pointer-events: none;
+                opacity: 0;
+            }
+            .dpad-corner.dpad-active {
+                opacity: 1;
+            }
+            .dpad-corner-tl {
+                top: 0; left: 0;
+                background-position: ${-6 * scale}px ${-139 * scale}px;
+            }
+            .dpad-corner-tr {
+                top: 0; right: 0;
+                background-position: ${-28 * scale}px ${-139 * scale}px;
             }
 
             .touch-pause {
@@ -179,6 +202,8 @@ export class TouchControls {
         const dpad = document.createElement('div')
         dpad.id = 'dpad'
         dpad.innerHTML = `
+            <div class="touch-btn dpad-corner dpad-corner-tl"></div>
+            <div class="touch-btn dpad-corner dpad-corner-tr"></div>
             <div class="touch-btn dpad-forward" data-dir="forward"></div>
             <div class="touch-btn dpad-backward" data-dir="backward"></div>
             <div class="touch-btn dpad-left" data-dir="left"></div>
@@ -190,6 +215,10 @@ export class TouchControls {
 
         this.forwardBtn = dpad.querySelector('[data-dir="forward"]')!
         this.backwardBtn = dpad.querySelector('[data-dir="backward"]')!
+        this.leftBtn = dpad.querySelector('[data-dir="left"]')!
+        this.rightBtn = dpad.querySelector('[data-dir="right"]')!
+        this.cornerTL = dpad.querySelector('.dpad-corner-tl')!
+        this.cornerTR = dpad.querySelector('.dpad-corner-tr')!
         this.centerBtn = dpad.querySelector('[data-jump]')!
         this.dpad = dpad
 
@@ -252,7 +281,7 @@ export class TouchControls {
             }
         })
 
-        // 2. D-Pad：整个九宫格都是触摸区，按落点相对中心的位置决定方向
+        // 2. D-Pad：整个九宫格都是触摸区，按落点所在格决定方向（四角为斜向）
         //    手指滑动可以切换方向，不必抬起；中心键区域交给跳跃逻辑
         dpad.addEventListener('touchstart', this.onDpadStart, { passive: false })
         dpad.addEventListener('touchmove', this.onDpadMove, { passive: false })
@@ -301,32 +330,26 @@ export class TouchControls {
         this.applyDirections(false, false, false, false)
     }
 
-    /** 根据手指相对 D-pad 中心的位置，取主导轴方向 */
+    /**
+     * 按手指落在九宫格的哪一格判定方向：
+     * 四边是单方向，四角是斜向（上两角会显示专用斜向前进图标），
+     * 中心格不判方向，留给跳跃/飞行键。
+     */
     private updateDpadDirection(x: number, y: number) {
         this.dpadLastX = x
         this.dpadLastY = y
 
         const rect = this.dpad.getBoundingClientRect()
-        const dx = x - (rect.left + rect.width / 2)
-        const dy = y - (rect.top + rect.height / 2)
+        const cellW = rect.width / 3
+        const cellH = rect.height / 3
+        const col = Math.min(2, Math.max(0, Math.floor((x - rect.left) / cellW)))
+        const row = Math.min(2, Math.max(0, Math.floor((y - rect.top) / cellH)))
 
-        // 中心格内不判方向，交给中心键
-        const deadZone = rect.width / 6
-
-        let forward = false
-        let backward = false
-        let left = false
-        let right = false
-
-        if (Math.abs(dx) > deadZone || Math.abs(dy) > deadZone) {
-            if (Math.abs(dx) > Math.abs(dy)) {
-                if (dx < 0) left = true
-                else right = true
-            } else {
-                if (dy < 0) forward = true
-                else backward = true
-            }
-        }
+        // 中心格 (1,1) 天然四向皆 false
+        let forward = row === 0
+        let backward = row === 2
+        let left = col === 0
+        let right = col === 2
 
         // 飞行中按住中心键时，上/下让位给升降
         if (this.player.isFlying && this.centerHeld) {
@@ -346,16 +369,18 @@ export class TouchControls {
 
         this.forwardBtn.classList.toggle('dpad-active', forward)
         this.backwardBtn.classList.toggle('dpad-active', backward)
-        this.dpad.querySelector('[data-dir="left"]')!.classList.toggle('dpad-active', left)
-        this.dpad.querySelector('[data-dir="right"]')!.classList.toggle('dpad-active', right)
+        this.leftBtn.classList.toggle('dpad-active', left)
+        this.rightBtn.classList.toggle('dpad-active', right)
+
+        // 斜向前进提示图标只在"前进 + 左/右"同时成立时出现
+        this.cornerTL.classList.toggle('dpad-active', forward && left)
+        this.cornerTR.classList.toggle('dpad-active', forward && right)
     }
 
     /** 飞行按住中心键时，暂时取消前进/后退 */
     private clearLinearDirections() {
-        this.player.inputState.forward = 0
-        this.player.inputState.backward = 0
-        this.forwardBtn.classList.remove('dpad-active')
-        this.backwardBtn.classList.remove('dpad-active')
+        const state = this.player.inputState
+        this.applyDirections(false, false, state.left === 1, state.right === 1)
     }
 
     private setupCenterButton(centerBtn: HTMLElement) {
