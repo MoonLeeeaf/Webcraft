@@ -20,7 +20,7 @@
 ## 待处理
 
 - [x] 删除废弃的 `src/world/mesher/naive.ts`（使用旧 API 且无引用，曾阻塞 `tsc`）
-- [ ] `EntityManager` 尚未接入任何场景，`spawn-falling-block` 事件也没有监听者
+- [x] `EntityManager` 接入 `GameScene`：tick 驱动、`spawn-falling-block` 监听、退出时 dispose
 - [ ] 触屏设备没有暂停入口（原来也没有），需要 HUD 上加暂停按钮
 - [ ] 世界数据目前没有独立的 `GameSession`，若将来要在暂停时热切换世界需要再拆一层
 

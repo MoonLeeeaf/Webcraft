@@ -18,16 +18,25 @@ export class EntityManager {
             entity.update(dt)
 
             if (entity.isDead) {
-                // 清理死去的实体
-                this.renderer.scene.remove(entity.mesh)
-                if (entity.mesh instanceof THREE.Mesh) {
-                    entity.mesh.geometry.dispose()
-                    // 材质如果是克隆的，也应该 dispose
-                    if (entity.mesh.material instanceof THREE.Material) {
-                        entity.mesh.material.dispose()
-                    }
-                }
+                this.removeMesh(entity)
                 this.entities.splice(i, 1)
+            }
+        }
+    }
+
+    public dispose() {
+        for (const entity of this.entities) {
+            this.removeMesh(entity)
+        }
+        this.entities = []
+    }
+
+    private removeMesh(entity: Entity) {
+        this.renderer.scene.remove(entity.mesh)
+        if (entity.mesh instanceof THREE.Mesh) {
+            entity.mesh.geometry.dispose()
+            if (entity.mesh.material instanceof THREE.Material) {
+                entity.mesh.material.dispose()
             }
         }
     }

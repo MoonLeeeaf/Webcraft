@@ -38,10 +38,8 @@ export class FallingBlockEntity extends Entity {
         const geo = new THREE.BoxGeometry(1, 1, 1)
         this.mesh = new THREE.Mesh(geo, entityMat)
         
-        // 初始位置稍微居中
-        this.mesh.position.copy(this.position)
-        this.mesh.position.x += 0.5
-        this.mesh.position.z += 0.5
+        // 与 update() 保持一致：x/z 已在 position 中居中，y 是脚底，网格中心偏上 0.5
+        this.mesh.position.set(this.position.x, this.position.y + 0.5, this.position.z)
     }
 
     update(dt: number): void {

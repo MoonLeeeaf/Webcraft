@@ -7,6 +7,8 @@ import { TerrainGenerator } from '@/world/generator/TerrainGenerator'
 import { ChunkManager } from '@/world/ChunkManager'
 import { Player } from '@/player/Player'
 import { raycast } from '@/player/Raycast'
+import { EntityManager } from '@/entities/EntityManager'
+import { FallingBlockEntity } from '@/entities/FallingBlockEntity'
 import { HudRoot } from '@/ui/hud/HudRoot'
 import { HudLayer } from '@/ui/hud/HudLayer'
 import { ItemIconCache } from '@/ui/hud/ItemIconCache'
@@ -22,6 +24,7 @@ const HOTBAR_SLOTS = [STONE, DIRT, GRASS_BLOCK, SAND, TALL_GRASS_LOWER, STONE, S
 export class GameScene extends Scene {
     private world!: World
     private chunkManager!: ChunkManager
+    private entities!: EntityManager
     private player!: Player
     private hud!: HudLayer
     private highlightMesh!: THREE.LineSegments
@@ -44,6 +47,7 @@ export class GameScene extends Scene {
 
         this.world = new World()
         this.chunkManager = new ChunkManager(this.world, new TerrainGenerator(Date.now()), this.renderer)
+        this.entities = new EntityManager(this.renderer)
 
         this.player = new Player(this.world, this.renderer.camera)
         this.player.position.set(0, 40, 0)
@@ -60,6 +64,7 @@ export class GameScene extends Scene {
         this.unbindInput()
 
         this.hud?.dispose()
+        this.entities?.dispose()
         this.chunkManager?.dispose()
         this.destroyHighlight()
         this.player?.dispose()
@@ -79,7 +84,10 @@ export class GameScene extends Scene {
     tick(dt: number) {
         if (this.paused) return
         this.tickCount++
-        this.player.update(dt / 1000)
+
+        const step = dt / 1000
+        this.player.update(step)
+        this.entities.update(step)
     }
 
     render(alpha: number, frameDt: number) {
@@ -183,6 +191,7 @@ export class GameScene extends Scene {
         this.renderer.renderer.domElement.addEventListener('click', this.onCanvasClick)
         gameEvents.on('touch-break-block', this.onTouchBreak)
         gameEvents.on('touch-place-block', this.onTouchPlace)
+        gameEvents.on('spawn-falling-block', this.onSpawnFallingBlock)
     }
 
     private unbindInput() {
@@ -192,6 +201,7 @@ export class GameScene extends Scene {
         this.renderer.renderer.domElement.removeEventListener('click', this.onCanvasClick)
         gameEvents.off('touch-break-block', this.onTouchBreak)
         gameEvents.off('touch-place-block', this.onTouchPlace)
+        gameEvents.off('spawn-falling-block', this.onSpawnFallingBlock)
     }
 
     private onContextMenu = (e: MouseEvent) => {
@@ -220,6 +230,21 @@ export class GameScene extends Scene {
 
     private onTouchBreak = () => this.handleAction('break')
     private onTouchPlace = () => this.handleAction('place')
+
+    private onSpawnFallingBlock = (payload: { id: number, x: number, y: number, z: number }) => {
+        if (!this.active) return
+
+        const entity = new FallingBlockEntity(
+            this.world,
+            this.renderer,
+            payload.id,
+            payload.x,
+            payload.y,
+            payload.z,
+            (x, y, z, id) => this.world.setBlock(x, y, z, id)
+        )
+        this.entities.add(entity)
+    }
 
     private requestPointerLock() {
         if (this.isTouchDevice()) return
