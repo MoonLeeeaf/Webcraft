@@ -11,6 +11,7 @@ export interface TouchControlsOptions {
  *
  * D-pad：整个九宫格都是触摸区，按落点所在格判定方向，四角为斜向；
  * 上两角在斜向前进时显示专用行进图标。
+ * 双击前进（间隔 300ms）进入疾跑，松手或离开前进方向即结束。
  *
  * 飞行操作：飞行时中心键换成飞行精灵；
  * 只有按住中心键时，D-pad 上/下才临时换成"飞上/飞下"并上下拖动升降，
@@ -37,6 +38,7 @@ export class TouchControls {
     private flying = false
     private centerHeld = false
     private dpadTouchId: number | null = null
+    private lastForwardTapTime = 0
     private dpadLastX = 0
     private dpadLastY = 0
     private flyTouchId: number | null = null
@@ -84,6 +86,10 @@ export class TouchControls {
         const imgSize = 256 * scale
         const btnSize = 22 * scale
         const padSize = btnSize * 3
+
+        // 角标精灵在九宫格内的位置：18px 图标在 22px 格子里居中
+        const cornerSize = 18 * scale
+        const cornerInset = 2 * scale
 
         // 右上角暂停键
         const pauseSize = 18 * scale
@@ -163,7 +169,7 @@ export class TouchControls {
 
             /* 左上/右上角：斜向（前进+左/右）行进时才出现的提示图标，平时不可见也不吃触摸 */
             .dpad-corner {
-                width: ${btnSize}px; height: ${btnSize}px;
+                width: ${cornerSize}px; height: ${cornerSize}px;
                 pointer-events: none;
                 opacity: 0;
             }
@@ -171,11 +177,11 @@ export class TouchControls {
                 opacity: 1;
             }
             .dpad-corner-tl {
-                top: 0; left: 0;
+                top: ${cornerInset}px; left: ${cornerInset}px;
                 background-position: ${-6 * scale}px ${-139 * scale}px;
             }
             .dpad-corner-tr {
-                top: 0; right: 0;
+                top: ${cornerInset}px; left: ${btnSize * 2 + cornerInset}px;
                 background-position: ${-28 * scale}px ${-139 * scale}px;
             }
 
@@ -307,6 +313,16 @@ export class TouchControls {
         this.dpadTouchId = touch.identifier
         e.preventDefault()
         this.updateDpadDirection(touch.clientX, touch.clientY)
+
+        // 双击前进 = 疾跑：第二下按住期间保持，松手或离开前进方向结束
+        if (this.player.inputState.forward === 1) {
+            if (performance.now() - this.lastForwardTapTime < 300) {
+                this.player.inputState.sprint = true
+                this.lastForwardTapTime = 0
+            }
+        } else {
+            this.lastForwardTapTime = 0
+        }
     }
 
     private onDpadMove = (e: TouchEvent) => {
@@ -326,8 +342,14 @@ export class TouchControls {
         if (!touch) return
 
         e.preventDefault()
+        const wasForward = this.player.inputState.forward === 1
+
         this.dpadTouchId = null
         this.applyDirections(false, false, false, false)
+
+        // 松开即结束疾跑；记录前进点击的结束时间用于下一次双击判定
+        this.player.inputState.sprint = false
+        if (wasForward) this.lastForwardTapTime = performance.now()
     }
 
     /**
@@ -357,6 +379,9 @@ export class TouchControls {
             backward = false
         }
 
+        // 触屏疾跑只在按住前进方向时保持
+        if (!forward) this.player.inputState.sprint = false
+
         this.applyDirections(forward, backward, left, right)
     }
 
@@ -380,6 +405,7 @@ export class TouchControls {
     /** 飞行按住中心键时，暂时取消前进/后退 */
     private clearLinearDirections() {
         const state = this.player.inputState
+        state.sprint = false
         this.applyDirections(false, false, state.left === 1, state.right === 1)
     }
 

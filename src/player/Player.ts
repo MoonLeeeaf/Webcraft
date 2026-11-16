@@ -32,7 +32,8 @@ export class Player {
         left: 0,
         right: 0,
         jump: false,
-        down: false
+        down: false,
+        sprint: false
     }
 
     constructor(private world: World, private camera: THREE.PerspectiveCamera) {
@@ -125,10 +126,15 @@ export class Player {
         const isMoving = Math.abs(this.velocity.x) > 0.1 || Math.abs(this.velocity.z) > 0.1
         let targetFov = 70
         if (this.isFlying) targetFov = 80
-        else if (this.isSprinting && isMoving) targetFov = 85
+        else if (this.sprinting && isMoving) targetFov = 85
 
         this.camera.fov += (targetFov - this.camera.fov) * 0.15
         this.camera.updateProjectionMatrix()
+    }
+
+    /** 键盘（双击 W / Ctrl）与触屏（双击前进）任一开启即为疾跑 */
+    private get sprinting() {
+        return this.isSprinting || this.inputState.sprint
     }
 
     private handleInput() {
@@ -138,7 +144,7 @@ export class Player {
         this.velocity.z *= friction
 
         let speed = 6
-        if (this.isSprinting) speed = 9
+        if (this.sprinting) speed = 9
         if (this.isFlying) speed = 12
 
         // 【修改】：结合键盘与触摸状态
