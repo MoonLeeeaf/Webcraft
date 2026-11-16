@@ -1,29 +1,29 @@
-import * as THREE from 'three'
-import { registry } from '@/world/BlockRegistry'
-import { Renderer } from '@/render/Renderer'
+import { ItemIconCache } from './ItemIconCache'
 
+/**
+ * 游戏内快捷栏。实例归 GameScene 所有，通过 HudLayer 挂载。
+ * 顶层元素本身由 HudLayer 提供，Hotbar 只管理自己的子容器。
+ */
 export class Hotbar {
-    private renderer: Renderer
-    private slots: number[] = []
+    private slots: number[]
     private currentIndex = 0
     private container: HTMLElement
     private selectionEl: HTMLElement
     private slotEls: HTMLElement[] = []
+    private inputEnabled = true
 
-    private iconRenderer: THREE.WebGLRenderer
-    private iconScene: THREE.Scene
-    private iconCamera: THREE.OrthographicCamera
-    private iconTextures = new Map<number, string>()
-
-    constructor(renderer: Renderer, initialBlocks: number[]) {
-        this.renderer = renderer
+    constructor(
+        mount: HTMLElement,
+        initialBlocks: number[],
+        private icons: ItemIconCache
+    ) {
         this.slots = initialBlocks
 
         this.injectStyles()
 
         this.container = document.createElement('div')
         this.container.id = 'hotbar-container'
-        
+
         const bg = document.createElement('div')
         bg.className = 'hotbar-bg'
         this.container.appendChild(bg)
@@ -32,27 +32,7 @@ export class Hotbar {
         this.selectionEl.className = 'hotbar-selection'
         this.container.appendChild(this.selectionEl)
 
-        // 【关键修改】：挂载到 #hud 里，方便主菜单时一键隐藏
-        const hud = document.getElementById('hud')
-        if (hud) {
-            hud.appendChild(this.container)
-        } else {
-            document.body.appendChild(this.container)
-        }
-
-        // 初始化离屏渲染器（处理背景透明）
-        this.iconRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true })
-        this.iconRenderer.setSize(64, 64)
-        this.iconRenderer.setClearColor(0x000000, 0) 
-        this.iconRenderer.outputColorSpace = THREE.SRGBColorSpace
-        this.iconScene = new THREE.Scene()
-        
-        this.iconCamera = new THREE.OrthographicCamera(-1.2, 1.2, 1.2, -1.2, 0.1, 100)
-        
-        const sun = new THREE.DirectionalLight(0xffffff, 2.5)
-        sun.position.set(5, 5, 5)
-        this.iconScene.add(sun)
-        this.iconScene.add(new THREE.AmbientLight(0xffffff, 0.8))
+        mount.appendChild(this.container)
 
         this.buildDOM()
         this.setupInputs()
@@ -127,7 +107,7 @@ export class Hotbar {
             slot.className = 'hotbar-slot'
             slot.style.left = `${(i * 40) + 2}px`
 
-            const iconUrl = this.getBlockIcon(blockId)
+            const iconUrl = this.icons.get(blockId)
             if (iconUrl) {
                 const img = document.createElement('img')
                 img.src = iconUrl
@@ -141,69 +121,33 @@ export class Hotbar {
         this.updateSelection()
     }
 
-    private getBlockIcon(blockId: number): string {
-        if (this.iconTextures.has(blockId)) {
-            return this.iconTextures.get(blockId)!
+    private onKeyDown = (e: KeyboardEvent) => {
+        if (!this.inputEnabled) return
+        if (!e.code.startsWith('Digit')) return
+
+        const num = parseInt(e.code.replace('Digit', ''))
+        if (num >= 1 && num <= 9) {
+            this.setIndex(num - 1)
         }
+    }
 
-        const block = registry.get(blockId)
-        if (!block) return ''
+    private onWheel = (e: WheelEvent) => {
+        if (!this.inputEnabled || !document.pointerLockElement) return
 
-        let geo: THREE.BufferGeometry
-        let mat: THREE.Material
-
-        const desc = block.getMaterial('side')
-        const baseMat = this.renderer.getMaterial(desc.key) as THREE.MeshLambertMaterial
-        
-        mat = baseMat.clone()
-        mat.vertexColors = false
-        mat.needsUpdate = true
-
-        if (block.renderType === 'CROSS') {
-            geo = new THREE.PlaneGeometry(1.6, 1.6)
-            this.iconCamera.position.set(0, 0, 3)
-            this.iconCamera.rotation.set(0, 0, 0)
-        } else {
-            geo = new THREE.BoxGeometry(1.4, 1.4, 1.4)
-            this.iconCamera.position.set(2, 2, 2)
-            this.iconCamera.lookAt(0, 0, 0)
+        if (e.deltaY > 0) {
+            this.setIndex((this.currentIndex + 1) % 9)
+        } else if (e.deltaY < 0) {
+            this.setIndex((this.currentIndex - 1 + 9) % 9)
         }
-        
-        const mesh = new THREE.Mesh(geo, mat)
-        mesh.rotation.x = Math.PI / 6
-        mesh.rotation.y = -Math.PI / 4
-
-        this.iconScene.add(mesh)
-        this.iconRenderer.render(this.iconScene, this.iconCamera)
-        
-        this.iconScene.remove(mesh)
-        geo.dispose()
-        mat.dispose()
-
-        const url = this.iconRenderer.domElement.toDataURL('image/png')
-        this.iconTextures.set(blockId, url)
-        return url
     }
 
     private setupInputs() {
-        window.addEventListener('keydown', (e) => {
-            if (e.code.startsWith('Digit')) {
-                const num = parseInt(e.code.replace('Digit', ''))
-                if (num >= 1 && num <= 9) {
-                    this.setIndex(num - 1)
-                }
-            }
-        })
+        window.addEventListener('keydown', this.onKeyDown)
+        window.addEventListener('wheel', this.onWheel)
+    }
 
-        window.addEventListener('wheel', (e) => {
-            if (document.pointerLockElement) {
-                if (e.deltaY > 0) {
-                    this.setIndex((this.currentIndex + 1) % 9)
-                } else if (e.deltaY < 0) {
-                    this.setIndex((this.currentIndex - 1 + 9) % 9)
-                }
-            }
-        })
+    public setInputEnabled(enabled: boolean) {
+        this.inputEnabled = enabled
     }
 
     public setIndex(index: number) {
@@ -216,7 +160,14 @@ export class Hotbar {
     }
 
     private updateSelection() {
-        const left = (this.currentIndex * 40) 
+        const left = this.currentIndex * 40
         this.selectionEl.style.left = `${left}px`
+    }
+
+    public dispose() {
+        window.removeEventListener('keydown', this.onKeyDown)
+        window.removeEventListener('wheel', this.onWheel)
+        this.container.remove()
+        this.slotEls = []
     }
 }

@@ -40,50 +40,69 @@
             inset: 0;
         }
 
-        #hud {
-            position: absolute;
+        /* === 通用菜单 UI（全局样式） === */
+        .menu-container {
+            position: fixed;
             inset: 0;
-            pointer-events: none;
-        }
-
-        /* 准星 */
-        #crosshair {
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            width: 20px;
-            height: 20px;
-            transform: translate(-50%, -50%);
-            background:
-                linear-gradient(#fff, #fff) center / 2px 100% no-repeat,
-                linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
-            mix-blend-mode: difference;
-        }
-
-        /* FPS / 坐标 */
-        #debug {
-            position: absolute;
-            left: 8px;
-            top: 8px;
-            /* 使用原版字体 */
+            background: rgba(0, 0, 0, 0.6);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
             font-family: 'Minecraft', monospace;
-            font-size: 16px; /* Minecraft 字体推荐用偶数倍，比如 16px, 20px 等，显示最清晰 */
-            color: #fff;
-            /* 原版经典的右下深灰色阴影 */
+            user-select: none;
+            -webkit-font-smoothing: none;
+        }
+
+        .menu-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            justify-content: center;
+        }
+
+        .menu-title {
+            font-size: 32px;
+            color: white;
             text-shadow: 2px 2px 0 #3f3f3f;
-            white-space: pre;
-            line-height: 1.2;
+            margin-bottom: 40px;
+        }
+
+        .mc-button {
+            width: 400px;
+            height: 40px;
+            background-image: url('/gui/pocket/gui.png');
+            background-size: 512px 512px;
+            background-position: 0px -132px;
+            /* 默认 */
+            border: none;
+            color: white;
+            font-size: 20px;
+            -webkit-font-smoothing: none;
+            text-shadow: 2px 2px 0 #3f3f3f;
+            cursor: pointer;
+            margin-bottom: 12px;
+            image-rendering: pixelated;
+        }
+
+        .mc-button:hover {
+            background-position: 0px -172px;
+            /* Hover */
+            color: #ffffa0;
+        }
+
+        .mc-button:active {
+            background-position: 0px -92px;
+            /* 按下 */
         }
     </style>
 </head>
 
 <body>
     <div id="game"></div>
-    <div id="hud">
-        <div id="crosshair"></div>
-        <div id="debug"></div>
-        <div id="hotbar"></div>
-    </div>
     <script type="module" src="/src/main.ts"></script>
 </body>
 

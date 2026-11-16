@@ -1,0 +1,34 @@
+# TODO
+
+## 架构重构（Scene 化）— 已完成
+
+- [x] 新增 `Scene` 接口 + `SceneManager`（栈式，支持 overlay 暂停场景）
+- [x] 抽出 `GameScene`：world / player / chunkManager / highlight / 方块交互 / 游戏内输入全部归位
+- [x] `MainMenuScene` 接管主菜单页栈，`MenuPageStack` 只负责页面 DOM
+- [x] 暂停改为 overlay `PauseScene`，pointer lock 由 `GameScene` / `PauseScene` 独占
+- [x] HUD 改为 `HudLayer`，由 `GameScene` 持有；`HudRoot` 为应用级挂载点
+- [x] `ItemIconCache` 抽为应用级共享缓存（不再每次进游戏创建 WebGL 上下文）
+- [x] `Hotbar` / `TouchControls` / `DebugHud` / `Player` 补 `dispose()`，改场景时解绑监听
+- [x] `index.html` 收敛为全局样式 + `#game`；菜单 UI（`.mc-button` / `.menu-*`）抽到全局样式
+
+## Bug 修复 — 已完成
+
+- [x] `MenuManager.push()` 只在栈为空时 `build()`，导致 Options / Controls / GameMenu 页面空白 → `MenuPageStack` 每次压栈时按需构建
+- [x] 消除 `main.ts` 与 `MenuManager` 中重复的 `pointerlockchange` 监听
+- [x] 删除 `index.html` 中无用的 `<div id="hotbar">`
+
+## 待处理
+
+- [x] 删除废弃的 `src/world/mesher/naive.ts`（使用旧 API 且无引用，曾阻塞 `tsc`）
+- [ ] `EntityManager` 尚未接入任何场景，`spawn-falling-block` 事件也没有监听者
+- [ ] 触屏设备没有暂停入口（原来也没有），需要 HUD 上加暂停按钮
+- [ ] 世界数据目前没有独立的 `GameSession`，若将来要在暂停时热切换世界需要再拆一层
+
+## 世界存档（暂缓）
+
+- [ ] 回主菜单时**保存世界并保留**（当前无世界选择/存档系统，暂时销毁重建）
+- [ ] 世界选择界面：创建 / 选择 / 删除存档，存档列表持久化（IndexedDB 或 localStorage 元数据 + 区块数据）
+- [ ] 存档数据：种子、玩家位置与朝向、方块修改差异、实体；需要区分"生成数据"与"玩家改动"
+- [ ] 退出到主菜单时自动保存，`GameScene` 的 `onExit` 变为"保存 or 销毁"可配置
+- [ ] 加载中场景（LoadingScene）承接存档读取与区块生成，避免阻塞主线程卡死
+- [ ] 暂停菜单的 "Save and Quit to Title" 在存档系统完成后改为真正保存

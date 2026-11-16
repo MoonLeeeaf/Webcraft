@@ -29,10 +29,6 @@ export class Renderer {
         this.scene.add(new THREE.AmbientLight(0xffffff, 0.8))
 
         window.addEventListener('resize', this.onResize)
-        this.renderer.domElement.addEventListener('click', () => {
-            if (document.getElementById('settings-overlay')?.style.display === 'flex') return 
-            this.renderer.domElement.requestPointerLock()
-        })
     }
 
     async preloadMaterials(): Promise<void> {

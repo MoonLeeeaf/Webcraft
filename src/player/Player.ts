@@ -38,66 +38,76 @@ export class Player {
         this.bindEvents()
     }
 
-    private bindEvents() {
-        window.addEventListener('keydown', (e) => {
-            // 忽略长按时的系统重复触发
-            if (e.repeat) return
+    private onKeyDown = (e: KeyboardEvent) => {
+        // 忽略长按时的系统重复触发
+        if (e.repeat) return
 
-            const now = performance.now()
+        const now = performance.now()
 
-            // 1. 双击空格切换飞行
-            if (e.code === 'Space') {
-                if (now - this.lastSpaceTime < 300) {
-                    this.isFlying = !this.isFlying
-                    this.velocity.y = 0 // 切换状态时清除垂直速度
-                    this.lastSpaceTime = 0 // 重置防止三击连触
-                } else {
-                    this.lastSpaceTime = now
-                }
+        // 1. 双击空格切换飞行
+        if (e.code === 'Space') {
+            if (now - this.lastSpaceTime < 300) {
+                this.isFlying = !this.isFlying
+                this.velocity.y = 0 // 切换状态时清除垂直速度
+                this.lastSpaceTime = 0 // 重置防止三击连触
+            } else {
+                this.lastSpaceTime = now
             }
+        }
 
-            // 2. 双击 W 切换疾跑
-            if (e.code === 'KeyW') {
-                if (now - this.lastWTime < 300) {
-                    this.isSprinting = true
-                    this.lastWTime = 0
-                } else {
-                    this.lastWTime = now
-                }
-            }
-
-            // 3. 按 Ctrl 强制开启疾跑
-            if (e.code === 'ControlLeft' || e.code === 'ControlRight') {
+        // 2. 双击 W 切换疾跑
+        if (e.code === 'KeyW') {
+            if (now - this.lastWTime < 300) {
                 this.isSprinting = true
+                this.lastWTime = 0
+            } else {
+                this.lastWTime = now
             }
+        }
 
-            this.keys[e.code] = true
-        })
+        // 3. 按 Ctrl 强制开启疾跑
+        if (e.code === 'ControlLeft' || e.code === 'ControlRight') {
+            this.isSprinting = true
+        }
 
-        window.addEventListener('keyup', (e) => {
-            this.keys[e.code] = false
+        this.keys[e.code] = true
+    }
 
-            // 松开 Ctrl 且未在按 W 时，取消疾跑
-            if (e.code === 'ControlLeft' || e.code === 'ControlRight') {
+    private onKeyUp = (e: KeyboardEvent) => {
+        this.keys[e.code] = false
+
+        // 松开 Ctrl 且未在按 W 时，取消疾跑
+        if (e.code === 'ControlLeft' || e.code === 'ControlRight') {
+            this.isSprinting = false
+        }
+
+        // 松开 W 时自动取消疾跑（除非还按着 Ctrl）
+        if (e.code === 'KeyW') {
+            if (!this.keys['ControlLeft'] && !this.keys['ControlRight']) {
                 this.isSprinting = false
             }
+        }
+    }
 
-            // 松开 W 时自动取消疾跑（除非还按着 Ctrl）
-            if (e.code === 'KeyW') {
-                if (!this.keys['ControlLeft'] && !this.keys['ControlRight']) {
-                    this.isSprinting = false
-                }
-            }
-        })
+    private onMouseMove = (e: MouseEvent) => {
+        if (document.pointerLockElement) {
+            this.yaw -= e.movementX * 0.002
+            this.pitch -= e.movementY * 0.002
+            const maxPitch = Math.PI / 2 - 0.01
+            this.pitch = Math.max(-maxPitch, Math.min(maxPitch, this.pitch))
+        }
+    }
 
-        document.addEventListener('mousemove', (e) => {
-            if (document.pointerLockElement) {
-                this.yaw -= e.movementX * 0.002
-                this.pitch -= e.movementY * 0.002
-                const maxPitch = Math.PI / 2 - 0.01
-                this.pitch = Math.max(-maxPitch, Math.min(maxPitch, this.pitch))
-            }
-        })
+    private bindEvents() {
+        window.addEventListener('keydown', this.onKeyDown)
+        window.addEventListener('keyup', this.onKeyUp)
+        document.addEventListener('mousemove', this.onMouseMove)
+    }
+
+    public dispose() {
+        window.removeEventListener('keydown', this.onKeyDown)
+        window.removeEventListener('keyup', this.onKeyUp)
+        document.removeEventListener('mousemove', this.onMouseMove)
     }
 
     render(alpha: number) {

@@ -106,8 +106,21 @@ export class ChunkManager {
         this.unloadQueue = []
     }
 
-    private updateQueues(pcx: number, pcz: number) {
-        const requiredChunks = new Set<string>()
+    public dispose() {
+        for (const group of this.meshes.values()) {
+            this.renderer.scene.remove(group)
+            group.children.forEach((child: any) => {
+                child.geometry?.dispose()
+            })
+        }
+        this.meshes.clear()
+        this.loadQueue = []
+        this.unloadQueue = []
+        this.lastPlayerCX = Infinity
+        this.lastPlayerCZ = Infinity
+    }
+
+    private updateQueues(pcx: number, pcz: number) {        const requiredChunks = new Set<string>()
 
         // 1. 生成需要的区块列表（这里用正方形视距，简单）
         for (let x = -this.renderDistance; x <= this.renderDistance; x++) {
