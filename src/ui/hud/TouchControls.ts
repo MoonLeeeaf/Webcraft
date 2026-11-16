@@ -25,9 +25,13 @@ export class TouchControls {
     private forwardBtn!: HTMLElement
     private backwardBtn!: HTMLElement
     private centerBtn!: HTMLElement
+    private dpad!: HTMLElement
 
     private flying = false
     private centerHeld = false
+    private dpadTouchId: number | null = null
+    private dpadLastX = 0
+    private dpadLastY = 0
     private flyTouchId: number | null = null
     private flyStartY = 0
     private flyThreshold = 0
@@ -100,6 +104,9 @@ export class TouchControls {
             .touch-btn:active {
                 filter: brightness(0.7);
             }
+            .dpad-active {
+                filter: brightness(0.7);
+            }
 
             #dpad {
                 position: absolute;
@@ -107,7 +114,8 @@ export class TouchControls {
                 left: ${20 * scale}px;
                 width: ${padSize}px;
                 height: ${padSize}px;
-                pointer-events: none;
+                pointer-events: auto;
+                touch-action: none;
             }
             
             .dpad-forward { 
@@ -183,6 +191,7 @@ export class TouchControls {
         this.forwardBtn = dpad.querySelector('[data-dir="forward"]')!
         this.backwardBtn = dpad.querySelector('[data-dir="backward"]')!
         this.centerBtn = dpad.querySelector('[data-jump]')!
+        this.dpad = dpad
 
         // 右上角暂停
         const pauseBtn = document.createElement('div')
@@ -243,27 +252,110 @@ export class TouchControls {
             }
         })
 
-        // 2. D-Pad 方向逻辑（飞行时前进/后退被上下飞取代，不再响应）
-        dpad.querySelectorAll('[data-dir]').forEach(btn => {
-            const dir = btn.getAttribute('data-dir') as 'forward' | 'backward' | 'left' | 'right'
-
-            btn.addEventListener('touchstart', (e) => {
-                e.preventDefault()
-                if (this.player.isFlying && this.centerHeld && (dir === 'forward' || dir === 'backward')) return
-                this.player.inputState[dir] = 1
-            })
-            btn.addEventListener('touchend', (e) => {
-                e.preventDefault()
-                this.player.inputState[dir] = 0
-            })
-            btn.addEventListener('touchcancel', (e) => {
-                e.preventDefault()
-                this.player.inputState[dir] = 0
-            })
-        })
+        // 2. D-Pad：整个九宫格都是触摸区，按落点相对中心的位置决定方向
+        //    手指滑动可以切换方向，不必抬起；中心键区域交给跳跃逻辑
+        dpad.addEventListener('touchstart', this.onDpadStart, { passive: false })
+        dpad.addEventListener('touchmove', this.onDpadMove, { passive: false })
+        dpad.addEventListener('touchend', this.onDpadEnd)
+        dpad.addEventListener('touchcancel', this.onDpadEnd)
 
         // 3. 中心键：跳跃 / 双击飞行 / 飞行时按住拖动升降
         this.setupCenterButton(dpad.querySelector('[data-jump]')!)
+    }
+
+    private findTouch(list: TouchList, id: number): Touch | null {
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].identifier === id) return list[i]
+        }
+        return null
+    }
+
+    private onDpadStart = (e: TouchEvent) => {
+        // 中心键自己处理跳跃/飞行，不参与方向判定
+        if (e.target === this.centerBtn) return
+
+        const touch = e.changedTouches[0]
+        this.dpadTouchId = touch.identifier
+        e.preventDefault()
+        this.updateDpadDirection(touch.clientX, touch.clientY)
+    }
+
+    private onDpadMove = (e: TouchEvent) => {
+        if (this.dpadTouchId === null) return
+
+        const touch = this.findTouch(e.changedTouches, this.dpadTouchId)
+        if (!touch) return
+
+        e.preventDefault()
+        this.updateDpadDirection(touch.clientX, touch.clientY)
+    }
+
+    private onDpadEnd = (e: TouchEvent) => {
+        if (this.dpadTouchId === null) return
+
+        const touch = this.findTouch(e.changedTouches, this.dpadTouchId)
+        if (!touch) return
+
+        e.preventDefault()
+        this.dpadTouchId = null
+        this.applyDirections(false, false, false, false)
+    }
+
+    /** 根据手指相对 D-pad 中心的位置，取主导轴方向 */
+    private updateDpadDirection(x: number, y: number) {
+        this.dpadLastX = x
+        this.dpadLastY = y
+
+        const rect = this.dpad.getBoundingClientRect()
+        const dx = x - (rect.left + rect.width / 2)
+        const dy = y - (rect.top + rect.height / 2)
+
+        // 中心格内不判方向，交给中心键
+        const deadZone = rect.width / 6
+
+        let forward = false
+        let backward = false
+        let left = false
+        let right = false
+
+        if (Math.abs(dx) > deadZone || Math.abs(dy) > deadZone) {
+            if (Math.abs(dx) > Math.abs(dy)) {
+                if (dx < 0) left = true
+                else right = true
+            } else {
+                if (dy < 0) forward = true
+                else backward = true
+            }
+        }
+
+        // 飞行中按住中心键时，上/下让位给升降
+        if (this.player.isFlying && this.centerHeld) {
+            forward = false
+            backward = false
+        }
+
+        this.applyDirections(forward, backward, left, right)
+    }
+
+    private applyDirections(forward: boolean, backward: boolean, left: boolean, right: boolean) {
+        const state = this.player.inputState
+        state.forward = forward ? 1 : 0
+        state.backward = backward ? 1 : 0
+        state.left = left ? 1 : 0
+        state.right = right ? 1 : 0
+
+        this.forwardBtn.classList.toggle('dpad-active', forward)
+        this.backwardBtn.classList.toggle('dpad-active', backward)
+        this.dpad.querySelector('[data-dir="left"]')!.classList.toggle('dpad-active', left)
+        this.dpad.querySelector('[data-dir="right"]')!.classList.toggle('dpad-active', right)
+    }
+
+    /** 飞行按住中心键时，暂时取消前进/后退 */
+    private clearLinearDirections() {
+        this.player.inputState.forward = 0
+        this.player.inputState.backward = 0
+        this.forwardBtn.classList.remove('dpad-active')
+        this.backwardBtn.classList.remove('dpad-active')
     }
 
     private setupCenterButton(centerBtn: HTMLElement) {
@@ -302,10 +394,7 @@ export class TouchControls {
 
             // 飞行中按住中心键：上/下临时切换为飞上/飞下，暂停前进后退
             this.centerHeld = this.player.isFlying
-            if (this.centerHeld) {
-                this.player.inputState.forward = 0
-                this.player.inputState.backward = 0
-            }
+            if (this.centerHeld) this.clearLinearDirections()
         })
 
         centerBtn.addEventListener('touchmove', (e) => {
@@ -326,6 +415,11 @@ export class TouchControls {
             resetVertical()
             this.centerHeld = false
             this.flyTouchId = null
+
+            // 松手后如果方向键的手指还按着，恢复前后移动
+            if (this.dpadTouchId !== null) {
+                this.updateDpadDirection(this.dpadLastX, this.dpadLastY)
+            }
         }
         centerBtn.addEventListener('touchend', end)
         centerBtn.addEventListener('touchcancel', end)
