@@ -14,9 +14,9 @@ import { HudLayer } from '@/ui/hud/HudLayer'
 import { ItemIconCache } from '@/ui/hud/ItemIconCache'
 import { PauseScene } from './PauseScene'
 import { gameEvents } from '@/core/EventBus'
-import { AIR, STONE, DIRT, GRASS_BLOCK, SAND, TALL_GRASS_LOWER } from '@/world/blocks'
+import { AIR, STONE, DIRT, GRASS_BLOCK, SAND, TALL_GRASS_LOWER, SHORT_GRASS } from '@/world/blocks'
 
-const HOTBAR_SLOTS = [STONE, DIRT, GRASS_BLOCK, SAND, TALL_GRASS_LOWER, STONE, STONE, STONE, STONE]
+const HOTBAR_SLOTS = [STONE, DIRT, GRASS_BLOCK, SAND, TALL_GRASS_LOWER, SHORT_GRASS, STONE, STONE, STONE]
 
 /**
  * 一次游戏会话。拥有世界、玩家、区块、HUD 与全部游戏内输入。
@@ -192,6 +192,7 @@ export class GameScene extends Scene {
         gameEvents.on('touch-break-block', this.onTouchBreak)
         gameEvents.on('touch-place-block', this.onTouchPlace)
         gameEvents.on('spawn-falling-block', this.onSpawnFallingBlock)
+        gameEvents.on('pause-game', this.onPauseRequest)
     }
 
     private unbindInput() {
@@ -202,6 +203,7 @@ export class GameScene extends Scene {
         gameEvents.off('touch-break-block', this.onTouchBreak)
         gameEvents.off('touch-place-block', this.onTouchPlace)
         gameEvents.off('spawn-falling-block', this.onSpawnFallingBlock)
+        gameEvents.off('pause-game', this.onPauseRequest)
     }
 
     private onContextMenu = (e: MouseEvent) => {
@@ -230,6 +232,11 @@ export class GameScene extends Scene {
 
     private onTouchBreak = () => this.handleAction('break')
     private onTouchPlace = () => this.handleAction('place')
+
+    private onPauseRequest = () => {
+        if (!this.active || this.paused) return
+        this.scenes.push(new PauseScene(this.scenes, this))
+    }
 
     private onSpawnFallingBlock = (payload: { id: number, x: number, y: number, z: number }) => {
         if (!this.active) return

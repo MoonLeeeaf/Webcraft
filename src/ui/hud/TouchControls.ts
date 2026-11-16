@@ -8,6 +8,9 @@ export interface TouchControlsOptions {
 /**
  * 触屏操作层。实例归 GameScene 所有，随 HudLayer 一起销毁。
  * 不监听任何全局事件，所有监听器都挂在自己的 DOM 上，移除容器即完成清理。
+ *
+ * 飞行操作：飞行时 D-pad 的上/下换成"飞上/飞下"图标，
+ * 但只有按住中心键并上下拖动才会真正升降（单纯按住不升降）。
  */
 export class TouchControls {
     private container?: HTMLElement
@@ -18,17 +21,45 @@ export class TouchControls {
     private touchStartTime = 0
     private isTouchDevice = false
 
+    private forwardBtn!: HTMLElement
+    private backwardBtn!: HTMLElement
+    private centerBtn!: HTMLElement
+
+    private flying = false
+    private flyTouchId: number | null = null
+    private flyStartY = 0
+    private flyThreshold = 0
+
     constructor(mount: HTMLElement, player: Player, options: TouchControlsOptions = {}) {
         this.player = player
         this.isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0
 
         const scale = options.scale ?? 3
+        this.flyThreshold = 8 * scale
+
         this.injectStyles(scale)
         this.buildDOM(mount)
 
         if (this.isTouchDevice) {
             this.container!.style.display = 'block'
         }
+    }
+
+    /** 每帧调用，同步飞行状态的按钮外观与输入状态 */
+    public update() {
+        const flying = this.player.isFlying
+        if (flying === this.flying) return
+        this.flying = flying
+
+        this.forwardBtn.classList.toggle('dpad-fly-up', flying)
+        this.backwardBtn.classList.toggle('dpad-fly-down', flying)
+        this.centerBtn.classList.toggle('flying', flying)
+
+        // 上下飞取代前进后退，切换时清掉残留的移动输入
+        this.player.inputState.forward = 0
+        this.player.inputState.backward = 0
+        this.player.inputState.jump = false
+        this.player.inputState.down = false
     }
 
     private injectStyles(scale: number) {
@@ -41,6 +72,10 @@ export class TouchControls {
         const jumpSize = 18 * scale
         const padSize = btnSize * 3
         const centerOffset = (22 + 2) * scale
+
+        // 右上角暂停键
+        const pauseSize = 18 * scale
+        const pauseMargin = 12 * scale
 
         style.textContent = `
             #touch-ui {
@@ -98,6 +133,23 @@ export class TouchControls {
                 top: ${centerOffset}px; left: ${centerOffset}px; 
                 background-position: ${-108 * scale}px ${-111 * scale}px; 
             }
+            .dpad-center.flying {
+                background-position: ${-108 * scale}px ${-137 * scale}px;
+            }
+
+            /* 飞行态：前进/后退槽位显示飞上/飞下，仅作视觉提示 */
+            .dpad-forward.dpad-fly-up {
+                background-position: ${-(56 - 2) * scale}px ${-(139 - 2) * scale}px;
+            }
+            .dpad-backward.dpad-fly-down {
+                background-position: ${-(82 - 2) * scale}px ${-(135 - 2) * scale}px;
+            }
+
+            .touch-pause {
+                width: ${pauseSize}px; height: ${pauseSize}px;
+                top: ${pauseMargin}px; right: ${pauseMargin}px;
+                background-position: ${-200 * scale}px ${-64 * scale}px;
+            }
         `
         document.head.appendChild(style)
     }
@@ -124,6 +176,19 @@ export class TouchControls {
         `
         this.container.appendChild(dpad)
         mount.appendChild(this.container)
+
+        this.forwardBtn = dpad.querySelector('[data-dir="forward"]')!
+        this.backwardBtn = dpad.querySelector('[data-dir="backward"]')!
+        this.centerBtn = dpad.querySelector('[data-jump]')!
+
+        // 右上角暂停
+        const pauseBtn = document.createElement('div')
+        pauseBtn.className = 'touch-btn touch-pause'
+        pauseBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault()
+            gameEvents.emit('pause-game')
+        })
+        this.container.appendChild(pauseBtn)
 
         // 1. 视角滑动与短按/长按
         let maxDragDistance = 0
@@ -175,32 +240,84 @@ export class TouchControls {
             }
         })
 
-        // 2. D-Pad 方向逻辑
+        // 2. D-Pad 方向逻辑（飞行时前进/后退被上下飞取代，不再响应）
         dpad.querySelectorAll('[data-dir]').forEach(btn => {
             const dir = btn.getAttribute('data-dir') as 'forward' | 'backward' | 'left' | 'right'
-            btn.addEventListener('touchstart', (e) => { e.preventDefault(); this.player.inputState[dir] = 1 })
-            btn.addEventListener('touchend', (e) => { e.preventDefault(); this.player.inputState[dir] = 0 })
-            btn.addEventListener('touchcancel', (e) => { e.preventDefault(); this.player.inputState[dir] = 0 })
+
+            btn.addEventListener('touchstart', (e) => {
+                e.preventDefault()
+                if (this.player.isFlying && (dir === 'forward' || dir === 'backward')) return
+                this.player.inputState[dir] = 1
+            })
+            btn.addEventListener('touchend', (e) => {
+                e.preventDefault()
+                this.player.inputState[dir] = 0
+            })
+            btn.addEventListener('touchcancel', (e) => {
+                e.preventDefault()
+                this.player.inputState[dir] = 0
+            })
         })
 
-        // 3. 中心跳跃与双击飞行
-        const centerBtn = dpad.querySelector('[data-jump]')!
-        let lastJumpTime = 0
+        // 3. 中心键：跳跃 / 双击飞行 / 飞行时按住拖动升降
+        this.setupCenterButton(dpad.querySelector('[data-jump]')!)
+    }
+
+    private setupCenterButton(centerBtn: HTMLElement) {
+        let lastTapTime = 0
+
+        const resetVertical = () => {
+            this.player.inputState.jump = false
+            this.player.inputState.down = false
+        }
+
+        const findTouch = (e: TouchEvent) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i]
+                if (touch.identifier === this.flyTouchId) return touch
+            }
+            return null
+        }
+
         centerBtn.addEventListener('touchstart', (e) => {
             e.preventDefault()
+            const touch = e.changedTouches[0]
+            this.flyTouchId = touch.identifier
+            this.flyStartY = touch.clientY
+
             const now = performance.now()
-            if (now - lastJumpTime < 300) {
+            if (now - lastTapTime < 300) {
+                // 双击切换飞行
                 this.player.toggleFlying()
-                lastJumpTime = 0
+                lastTapTime = 0
+                resetVertical()
             } else {
-                lastJumpTime = now
-                this.player.inputState.jump = true
+                lastTapTime = now
+                // 非飞行时按住 = 跳跃；飞行时按住不升降，等拖动
+                if (!this.player.isFlying) this.player.inputState.jump = true
             }
         })
-        centerBtn.addEventListener('touchend', (e) => {
+
+        centerBtn.addEventListener('touchmove', (e) => {
             e.preventDefault()
-            this.player.inputState.jump = false
+            if (!this.player.isFlying) return
+
+            const touch = findTouch(e)
+            if (!touch) return
+
+            const dy = touch.clientY - this.flyStartY
+            // 拖到"上飞"区域 = 上升，拖到"下飞"区域 = 下降
+            this.player.inputState.jump = dy < -this.flyThreshold
+            this.player.inputState.down = dy > this.flyThreshold
         })
+
+        const end = (e: TouchEvent) => {
+            e.preventDefault()
+            resetVertical()
+            this.flyTouchId = null
+        }
+        centerBtn.addEventListener('touchend', end)
+        centerBtn.addEventListener('touchcancel', end)
     }
 
     public dispose() {

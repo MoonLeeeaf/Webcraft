@@ -31,7 +31,8 @@ export class Player {
         backward: 0,
         left: 0,
         right: 0,
-        jump: false
+        jump: false,
+        down: false
     }
 
     constructor(private world: World, private camera: THREE.PerspectiveCamera) {
@@ -158,7 +159,7 @@ export class Player {
         // 飞行模式下垂直移动
         if (this.isFlying) {
             if (this.keys['Space'] || this.inputState.jump) up += 1
-            if (this.keys['ShiftLeft'] || this.keys['ShiftRight']) up -= 1
+            if (this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.inputState.down) up -= 1
         }
 
         if (forward !== 0 || right !== 0) {

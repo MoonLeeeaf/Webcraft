@@ -44,6 +44,7 @@ export class HudLayer {
 
     update(frameDt: number, tickCount: number) {
         this.debug.update(frameDt, tickCount)
+        this.touch.update()
     }
 
     setInputEnabled(enabled: boolean) {

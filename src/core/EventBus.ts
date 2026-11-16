@@ -31,6 +31,7 @@ export const gameEvents = new EventBus()
 // 定义我们所有的全局事件类型，方便查错
 export interface GameEventMap {
     'spawn-falling-block': { id: number, x: number, y: number, z: number }
+    'pause-game': void
     // 以后可以在这里继续加：
     // 'player-died': void
     // 'spawn-mob': { type: string, x: number, y: number, z: number }
