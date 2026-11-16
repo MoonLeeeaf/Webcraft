@@ -22,7 +22,7 @@
 - [x] 删除废弃的 `src/world/mesher/naive.ts`（使用旧 API 且无引用，曾阻塞 `tsc`）
 - [x] `EntityManager` 接入 `GameScene`：tick 驱动、`spawn-falling-block` 监听、退出时 dispose
 - [x] 触屏设备暂停入口：HUD 右上角暂停按钮，走 `pause-game` 事件
-- [x] 触屏飞行控制：飞行态 D-pad 上/下显示飞上/飞下，按住中心键上下拖动才升降
+- [x] 触屏飞行控制：默认保留前进/后退，按住中心键时才把上/下临时换成飞上/飞下并支持上下拖动升降
 - [ ] 世界数据目前没有独立的 `GameSession`，若将来要在暂停时热切换世界需要再拆一层
 
 ## 世界存档（暂缓）

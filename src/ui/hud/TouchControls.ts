@@ -9,8 +9,9 @@ export interface TouchControlsOptions {
  * 触屏操作层。实例归 GameScene 所有，随 HudLayer 一起销毁。
  * 不监听任何全局事件，所有监听器都挂在自己的 DOM 上，移除容器即完成清理。
  *
- * 飞行操作：飞行时 D-pad 的上/下换成"飞上/飞下"图标，
- * 但只有按住中心键并上下拖动才会真正升降（单纯按住不升降）。
+ * 飞行操作：飞行时中心键换成飞行精灵；
+ * 只有按住中心键时，D-pad 上/下才临时换成"飞上/飞下"并上下拖动升降，
+ * 松开后恢复前进/后退。
  */
 export class TouchControls {
     private container?: HTMLElement
@@ -26,6 +27,7 @@ export class TouchControls {
     private centerBtn!: HTMLElement
 
     private flying = false
+    private centerHeld = false
     private flyTouchId: number | null = null
     private flyStartY = 0
     private flyThreshold = 0
@@ -48,18 +50,19 @@ export class TouchControls {
     /** 每帧调用，同步飞行状态的按钮外观与输入状态 */
     public update() {
         const flying = this.player.isFlying
-        if (flying === this.flying) return
-        this.flying = flying
+        const thrusting = flying && this.centerHeld
 
-        this.forwardBtn.classList.toggle('dpad-fly-up', flying)
-        this.backwardBtn.classList.toggle('dpad-fly-down', flying)
+        this.forwardBtn.classList.toggle('dpad-fly-up', thrusting)
+        this.backwardBtn.classList.toggle('dpad-fly-down', thrusting)
         this.centerBtn.classList.toggle('flying', flying)
 
-        // 上下飞取代前进后退，切换时清掉残留的移动输入
-        this.player.inputState.forward = 0
-        this.player.inputState.backward = 0
-        this.player.inputState.jump = false
-        this.player.inputState.down = false
+        // 退出飞行时清掉残留的垂直输入
+        if (flying !== this.flying) {
+            this.flying = flying
+            this.player.inputState.jump = false
+            this.player.inputState.down = false
+        }
+        if (!flying) this.centerHeld = false
     }
 
     private injectStyles(scale: number) {
@@ -246,7 +249,7 @@ export class TouchControls {
 
             btn.addEventListener('touchstart', (e) => {
                 e.preventDefault()
-                if (this.player.isFlying && (dir === 'forward' || dir === 'backward')) return
+                if (this.player.isFlying && this.centerHeld && (dir === 'forward' || dir === 'backward')) return
                 this.player.inputState[dir] = 1
             })
             btn.addEventListener('touchend', (e) => {
@@ -296,6 +299,13 @@ export class TouchControls {
                 // 非飞行时按住 = 跳跃；飞行时按住不升降，等拖动
                 if (!this.player.isFlying) this.player.inputState.jump = true
             }
+
+            // 飞行中按住中心键：上/下临时切换为飞上/飞下，暂停前进后退
+            this.centerHeld = this.player.isFlying
+            if (this.centerHeld) {
+                this.player.inputState.forward = 0
+                this.player.inputState.backward = 0
+            }
         })
 
         centerBtn.addEventListener('touchmove', (e) => {
@@ -314,6 +324,7 @@ export class TouchControls {
         const end = (e: TouchEvent) => {
             e.preventDefault()
             resetVertical()
+            this.centerHeld = false
             this.flyTouchId = null
         }
         centerBtn.addEventListener('touchend', end)
