@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Webcraft</title>
+    <style>
+        /* 引入 Minecraft 原版字体 */
+        @font-face {
+            font-family: 'Minecraft';
+            src: url('/fonts/Mojangles.ttf') format('truetype');
+            font-weight: normal;
+            font-style: normal;
+        }
+
+        button { font-family: inherit; }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #000;
+            /* 全局应用字体 */
+            font-family: 'Minecraft', monospace;
+            /* 关键：关闭浏览器自带的字体平滑抗锯齿，保持像素锐利 */
+            -webkit-font-smoothing: none;
+            font-smooth: never;
+            image-rendering: pixelated;
+        }
+
+        #game {
+            position: absolute;
+            inset: 0;
+        }
+
+        #hud {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+        }
+
+        /* 准星 */
+        #crosshair {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 20px;
+            height: 20px;
+            transform: translate(-50%, -50%);
+            background:
+                linear-gradient(#fff, #fff) center / 2px 100% no-repeat,
+                linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
+            mix-blend-mode: difference;
+        }
+
+        /* FPS / 坐标 */
+        #debug {
+            position: absolute;
+            left: 8px;
+            top: 8px;
+            /* 使用原版字体 */
+            font-family: 'Minecraft', monospace;
+            font-size: 16px; /* Minecraft 字体推荐用偶数倍，比如 16px, 20px 等，显示最清晰 */
+            color: #fff;
+            /* 原版经典的右下深灰色阴影 */
+            text-shadow: 2px 2px 0 #3f3f3f;
+            white-space: pre;
+            line-height: 1.2;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="game"></div>
+    <div id="hud">
+        <div id="crosshair"></div>
+        <div id="debug"></div>
+        <div id="hotbar"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+</body>
+
+</html>
