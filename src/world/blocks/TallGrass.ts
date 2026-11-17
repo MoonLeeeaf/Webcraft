@@ -7,7 +7,7 @@ import { CrossBlock } from './CrossBlock'
 // ==========================================
 export class TallGrassLowerBlock extends CrossBlock {
     constructor() {
-        super({ name: 'tall_grass_lower', sound: 'grass', texture: 'double_plant_grass_bottom' })
+        super({ name: 'tall_grass_lower', sound: 'grass', hardness: 0, texture: 'double_plant_grass_bottom' })
     }
 
     onPlace(world: BlockWorld, x: number, y: number, z: number): void {
@@ -55,7 +55,7 @@ export class TallGrassLowerBlock extends CrossBlock {
 // ==========================================
 export class TallGrassUpperBlock extends CrossBlock {
     constructor() {
-        super({ name: 'tall_grass_upper', sound: 'grass', texture: 'double_plant_grass_top' })
+        super({ name: 'tall_grass_upper', sound: 'grass', hardness: 0, texture: 'double_plant_grass_top' })
     }
 
     onPlace(world: BlockWorld, x: number, y: number, z: number): void {

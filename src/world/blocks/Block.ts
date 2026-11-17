@@ -10,6 +10,11 @@ export interface BlockOptions {
     solid?: boolean
     /** 被破坏时播放的音效组，默认 stone */
     sound?: DigSoundGroup
+    /**
+     * 硬度，沿用 Minecraft 口径：负数表示不可破坏（基岩 -1），
+     * 0 表示瞬间破坏（花草），其余为挖掘耗时系数。
+     */
+    hardness?: number
 }
 
 // 引入 World 的类型（暂时用 any 避免循环依赖，或者你从 world 导入）
@@ -35,12 +40,15 @@ export abstract class Block {
     renderType: RenderType = 'CUBE'
     /** 破坏音效组，只描述“听起来像什么材质”，由 GameScene 在破坏时播放 */
     sound: DigSoundGroup
+    /** 硬度：< 0 不可破坏，0 瞬间破坏，> 0 供以后的生存挖掘计时使用 */
+    hardness: number
 
     constructor(options: BlockOptions) {
         this.name = options.name
         this.opaque = options.opaque ?? true
         this.solid = options.solid ?? true
         this.sound = options.sound ?? 'stone'
+        this.hardness = options.hardness ?? 1
     }
 
     abstract getMaterial(face: FaceType): MaterialDesc

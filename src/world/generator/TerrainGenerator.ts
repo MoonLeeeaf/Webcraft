@@ -1,7 +1,7 @@
 import { createNoise2D } from 'simplex-noise'
 import { CHUNK_SIZE } from '@/config/constants'
 import { Chunk } from '@/world/Chunk'
-import { STONE, DIRT, GRASS_BLOCK } from '@/world/blocks'
+import { STONE, DIRT, GRASS_BLOCK, BEDROCK } from '@/world/blocks'
 
 // 可复现的伪随机数
 function mulberry32(seed: number) {
@@ -52,7 +52,8 @@ export class TerrainGenerator {
                     if (y > h) break
 
                     let id: number;
-                    if (y === h) id = GRASS_BLOCK
+                    if (y === 0) id = BEDROCK
+                    else if (y === h) id = GRASS_BLOCK
                     else if (y >= h - 3) id = DIRT
                     else id = STONE
                     chunk.set(x, ly, z, id)
