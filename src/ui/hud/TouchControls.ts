@@ -5,17 +5,20 @@ export interface TouchControlsOptions {
     scale?: number
 }
 
-/** 手指移动超过这个距离（CSS px）就视为拖动视角，不再触发点按/长按 */
+/** 手指移动超过这个距离（CSS px）就视为拖动视角，不再触发点按 */
 const TAP_MAX_DISTANCE = 15
-/** 按住多久触发破坏；短按仍然是放置 */
+/** 手指停住多久后破坏方块；短按仍然是放置 */
 const HOLD_TO_BREAK_MS = 250
+/** 停住判定阈值：手指在起点附近抖动小于这个距离，仍算「没动」 */
+const STILL_EPSILON = 4
 
 /**
  * 触屏操作层。实例归 GameScene 所有，随 HudLayer 一起销毁。
  * 不监听任何全局事件，所有监听器都挂在自己的 DOM 上，移除容器即完成清理。
  *
- * 视角/交互：短按放置方块，按住 HOLD_TO_BREAK_MS 破坏方块，
- * 移动超过 TAP_MAX_DISTANCE 视为拖动视角，不会误触挖/放。
+ * 视角/交互：短按放置方块；手指停住 HOLD_TO_BREAK_MS 即破坏方块，
+ * 拖动视角途中停下来也会开挖（每次停住挖一块）。
+ * 移动超过 TAP_MAX_DISTANCE 视为拖动视角，不会误触放置。
  *
  * D-pad：整个九宫格都是触摸区，按落点所在格判定方向，四角为斜向；
  * 上两角在斜向前进时显示专用行进图标。
@@ -37,6 +40,9 @@ export class TouchControls {
     private lookMoved = false
     private holdFired = false
     private holdTimer: number | null = null
+    /** 上一次「算作移动」的位置，用于判断手指是否已经停住 */
+    private stillAnchorX = 0
+    private stillAnchorY = 0
     private inputEnabled = true
     private isTouchDevice = false
 
@@ -319,19 +325,13 @@ export class TouchControls {
         this.lastTouchY = touch.clientY
         this.lookStartX = touch.clientX
         this.lookStartY = touch.clientY
+        this.stillAnchorX = touch.clientX
+        this.stillAnchorY = touch.clientY
         this.touchStartTime = performance.now()
         this.lookMoved = false
         this.holdFired = false
 
-        this.clearHoldTimer()
-        this.holdTimer = window.setTimeout(() => {
-            this.holdTimer = null
-            if (!this.inputEnabled || this.touchId === null || this.lookMoved) return
-
-            // 按住到阈值就立即破坏，不必等抬手
-            this.holdFired = true
-            gameEvents.emit('touch-break-block')
-        }, HOLD_TO_BREAK_MS)
+        this.armBreakTimer()
     }
 
     private onLookMove = (e: TouchEvent) => {
@@ -347,7 +347,15 @@ export class TouchControls {
         const moved = Math.hypot(touch.clientX - this.lookStartX, touch.clientY - this.lookStartY)
         if (!this.lookMoved && moved > TAP_MAX_DISTANCE) {
             this.lookMoved = true
-            this.clearHoldTimer()
+        }
+
+        // 只要手指相对上一个静止点真的动了，就重新计时；
+        // 这样拖动途中停下来 250ms 会开挖，继续拖走则不会。
+        const still = Math.hypot(touch.clientX - this.stillAnchorX, touch.clientY - this.stillAnchorY)
+        if (still > STILL_EPSILON) {
+            this.stillAnchorX = touch.clientX
+            this.stillAnchorY = touch.clientY
+            this.armBreakTimer()
         }
 
         this.player.yaw -= (touch.clientX - this.lastTouchX) * 0.005
@@ -357,6 +365,22 @@ export class TouchControls {
 
         this.lastTouchX = touch.clientX
         this.lastTouchY = touch.clientY
+    }
+
+    /**
+     * 重新开始「停住 250ms 即破坏」的计时。
+     * 按下时、以及拖动中有实际位移时都会重置；计时到点只挖一块，
+     * 之后继续拖动再停住才会挖下一块。
+     */
+    private armBreakTimer() {
+        this.clearHoldTimer()
+        this.holdTimer = window.setTimeout(() => {
+            this.holdTimer = null
+            if (!this.inputEnabled || this.touchId === null) return
+
+            this.holdFired = true
+            gameEvents.emit('touch-break-block')
+        }, HOLD_TO_BREAK_MS)
     }
 
     private onLookEnd = (e: TouchEvent) => {
