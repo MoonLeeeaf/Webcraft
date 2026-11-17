@@ -1,12 +1,28 @@
 import { CHUNK_SIZE } from '@/config/constants'
 import { Chunk } from '@/world/Chunk'
 import { registry } from './BlockRegistry'
+import type { BlockChangeCause } from './blocks/Block'
+
+export interface BlockChange {
+    x: number
+    y: number
+    z: number
+    oldId: number
+    newId: number
+    cause: BlockChangeCause
+}
 
 export class World {
     private chunks = new Map<string, Chunk>()
 
     // 【新增】记录所有被修改过、需要重建网格的区块 key
     public dirtyChunks = new Set<string>()
+
+    /**
+     * 方块变化后的回调（包含连锁反应产生的变化）。
+     * 由场景注册，用来驱动音效、粒子等表现层逻辑。
+     */
+    public onBlockChanged?: (change: BlockChange) => void
 
     private key(cx: number, cz: number) {
         return `${cx},${cz}`
@@ -45,7 +61,7 @@ export class World {
         return c.get(wx - cx * CHUNK_SIZE, wy, wz - cz * CHUNK_SIZE)
     }
 
-    setBlock(wx: number, wy: number, wz: number, id: number): boolean {
+    setBlock(wx: number, wy: number, wz: number, id: number, cause: BlockChangeCause = 'auto'): boolean {
         const cx = Math.floor(wx / CHUNK_SIZE)
         const cz = Math.floor(wz / CHUNK_SIZE)
         const c = this.chunks.get(this.key(cx, cz))
@@ -74,6 +90,9 @@ export class World {
         }
 
         this.notifyNeighbors(wx, wy, wz)
+
+        // 连锁反应会在这里递归触发，同样会上报，表现层只按“变了什么”反应
+        this.onBlockChanged?.({ x: wx, y: wy, z: wz, oldId, newId: id, cause })
         return true
     }
 

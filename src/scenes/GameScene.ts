@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { Scene } from '@/core/scene/Scene'
 import { SceneManager } from '@/core/scene/SceneManager'
 import { Renderer } from '@/render/Renderer'
-import { World } from '@/world/World'
+import { World, type BlockChange } from '@/world/World'
 import { TerrainGenerator } from '@/world/generator/TerrainGenerator'
 import { ChunkManager } from '@/world/ChunkManager'
 import { Player } from '@/player/Player'
@@ -49,6 +49,7 @@ export class GameScene extends Scene {
         this.active = true
 
         this.world = new World()
+        this.world.onBlockChanged = this.onBlockChanged
         this.chunkManager = new ChunkManager(this.world, new TerrainGenerator(Date.now()), this.renderer)
         this.entities = new EntityManager(this.renderer)
 
@@ -65,6 +66,7 @@ export class GameScene extends Scene {
     onExit() {
         this.active = false
         this.unbindInput()
+        this.world.onBlockChanged = undefined
 
         this.hud?.dispose()
         this.entities?.dispose()
@@ -164,24 +166,32 @@ export class GameScene extends Scene {
         if (!hit) return
 
         if (type === 'break') {
-            // 先取到方块定义再挖掉：音效由方块自己声明（sound），在这里统一播放
-            const block = registry.get(this.world.getBlock(hit.x, hit.y, hit.z))
-            if (this.world.setBlock(hit.x, hit.y, hit.z, AIR) && block) {
-                this.sounds.playBlockBreak(block.sound)
-            }
+            this.world.setBlock(hit.x, hit.y, hit.z, AIR, 'player-break')
         } else {
             const px = hit.x + hit.nx
             const py = hit.y + hit.ny
             const pz = hit.z + hit.nz
             if (!this.intersectsPlayer(px, py, pz)) {
-                const id = this.hud.getSelectedBlock()
-                if (this.world.setBlock(px, py, pz, id)) {
-                    // 草/沙等方块可能在 onPlace 里立刻自毁（无支撑、悬空掉落），
-                    // 只有真正留在原地时才出声
-                    const block = this.world.getBlock(px, py, pz) === id ? registry.get(id) : undefined
-                    if (block) this.sounds.playBlockPlace(block.sound)
-                }
+                this.world.setBlock(px, py, pz, this.hud.getSelectedBlock(), 'player-place')
             }
+        }
+    }
+
+    /**
+     * 方块变化 → 音效。
+     * 按“变了什么”驱动，而不是按“谁触发的”，所以植物失去支撑、沙子悬空这类
+     * 连锁反应也会有声音；纯数据搬运（例如沙子转成掉落实体）标记为 silent。
+     */
+    private onBlockChanged = ({ oldId, newId, cause }: BlockChange) => {
+        if (cause === 'silent') return
+
+        if (oldId !== 0) {
+            const oldBlock = registry.get(oldId)
+            if (oldBlock) this.sounds.playBlockBreak(oldBlock.sound)
+        }
+        if (newId !== 0 && cause === 'player-place') {
+            const newBlock = registry.get(newId)
+            if (newBlock) this.sounds.playBlockPlace(newBlock.sound)
         }
     }
 

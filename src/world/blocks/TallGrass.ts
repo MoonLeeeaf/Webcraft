@@ -17,7 +17,7 @@ export class TallGrassLowerBlock extends CrossBlock {
         
         // 如果底下没东西，或者底下也是植物，直接取消放置
         if (!belowDef || !belowDef.solid) {
-            world.setBlock(x, y, z, 0)
+            world.setBlock(x, y, z, 0, 'silent')
             return
         }
 
@@ -28,14 +28,15 @@ export class TallGrassLowerBlock extends CrossBlock {
             world.setBlock(x, y + 1, z, upperId)
         } else {
             // 上方被挡住了，取消放置
-            world.setBlock(x, y, z, 0)
+            world.setBlock(x, y, z, 0, 'silent')
         }
     }
 
     onBreak(world: BlockWorld, x: number, y: number, z: number): void {
         const upperId = registry.getByName('tall_grass_upper')?.id ?? 0
         if (world.getBlock(x, y + 1, z) === upperId) {
-            world.setBlock(x, y + 1, z, 0)
+            // 同一株植物的另一半，跟着消失但不再重复出声
+            world.setBlock(x, y + 1, z, 0, 'silent')
         }
     }
 
@@ -61,14 +62,15 @@ export class TallGrassUpperBlock extends CrossBlock {
         const lowerId = registry.getByName('tall_grass_lower')?.id ?? 0
         // 如果玩家试图直接把上半段放在空气里（或者草上面），底部没有对应下半段，直接死掉
         if (world.getBlock(x, y - 1, z) !== lowerId) {
-            world.setBlock(x, y, z, 0)
+            world.setBlock(x, y, z, 0, 'silent')
         }
     }
 
     onBreak(world: BlockWorld, x: number, y: number, z: number): void {
         const lowerId = registry.getByName('tall_grass_lower')?.id ?? 0
         if (world.getBlock(x, y - 1, z) === lowerId) {
-            world.setBlock(x, y - 1, z, 0)
+            // 同一株植物的另一半，跟着消失但不再重复出声
+            world.setBlock(x, y - 1, z, 0, 'silent')
         }
     }
 

@@ -15,8 +15,16 @@ export interface BlockOptions {
 // 引入 World 的类型（暂时用 any 避免循环依赖，或者你从 world 导入）
 export interface BlockWorld {
     getBlock(x: number, y: number, z: number): number
-    setBlock(x: number, y: number, z: number, id: number): boolean
+    setBlock(x: number, y: number, z: number, id: number, cause?: BlockChangeCause): boolean
 }
+
+/**
+ * 方块变化的原因，驱动表现层（音效等）：
+ * - player-break / player-place：玩家交互
+ * - auto：连锁反应（植物失去支撑、沙子悬空等），仍然应该有声音
+ * - silent：纯逻辑上的移除（例如转化成一个掉落实体），不该出声
+ */
+export type BlockChangeCause = 'player-break' | 'player-place' | 'auto' | 'silent'
 
 export abstract class Block {
     id = -1
