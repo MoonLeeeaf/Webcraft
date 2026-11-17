@@ -36,6 +36,8 @@ async function init() {
     // 应用级共享资源：只创建一次，生命周期与页面一致
     hudRoot = new HudRoot()
     icons = new ItemIconCache(renderer)
+    // 音效的听者固定用摄像机：相机对象全局唯一，不需要随场景重建
+    sounds.setListenerProvider(() => renderer.camera.position)
 
     showMainMenu()
 

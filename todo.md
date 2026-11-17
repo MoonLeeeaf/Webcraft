@@ -26,13 +26,17 @@
 - [x] 触屏 D-pad 九宫格判定：四边单方向、四角斜向，左上/右上在斜向前进时显示专用行进图标
 - [x] 触屏双击前进疾跑：300ms 内再次按下前进即进入疾跑（速度 6→9、FOV 70→85），松手或离开前进方向结束
 - [x] 方块破坏音效：`public/sounds/dig/*.ogg`，音效组写在 `Block.sound`（stone/gravel/sand/grass/cloth/snow/wood），由 `GameScene` 在玩家破坏成功时播放
+- [x] 矮草（`CrossBlock`）补「失去支撑自毁」：`onNeighborChanged` 自毁出声，`onPlace` 无支撑则静默撤销
 - [ ] 世界数据目前没有独立的 `GameSession`，若将来要在暂停时热切换世界需要再拆一层
 
 ## 音效（待做）
 
 - [x] 放置音效：复用 `dig/*`（原版 `.place` 与 `.break` 同素材），随方块变化事件播放，沙子悬空也有声
 - [x] 音效改由 `World.onBlockChanged` 驱动：连锁反应（植物失去支撑、双格草另一半）也会出声，纯数据搬运标记 `silent`
-- [ ] 音效远近：目前是非定位音源，后续接 `PannerNode`/距离衰减（玩家与方块位置差）
+- [x] 距离衰减：音源用方块中心，听者取摄像机位置，16 格内线性衰减到 0
+- [ ] 音效左右声像（目前只做了距离衰减，未接 `PannerNode`）
+- [ ] 其余音效：脚步声（`sounds/step/` 有独立素材）、落入水中等
+- [ ] 设置页音量滑条：`SoundManager.setVolume` 已就位，缺 UI 与持久化
 - [ ] 其余音效：脚步声（`sounds/step/` 有独立素材）、落入水中等
 - [ ] 设置页音量滑条：`SoundManager.setVolume` 已就位，缺 UI 与持久化
 

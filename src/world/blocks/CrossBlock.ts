@@ -1,5 +1,6 @@
-import { Block, BlockOptions, FaceType } from './Block'
+import { Block, BlockOptions, BlockWorld, FaceType } from './Block'
 import { MaterialDesc } from './MaterialDesc'
+import { registry } from '../BlockRegistry'
 
 export interface CrossBlockOptions extends BlockOptions {
     texture: string
@@ -16,5 +17,24 @@ export class CrossBlock extends Block {
 
     getMaterial(_face: FaceType): MaterialDesc {
         return this.desc
+    }
+
+    /** 十字植物：脚下不再是实心方块就自毁（挖掉支撑物时跟着消失） */
+    onNeighborChanged(world: BlockWorld, x: number, y: number, z: number): void {
+        if (!this.hasSupport(world, x, y, z)) {
+            world.setBlock(x, y, z, 0)
+        }
+    }
+
+    /** 没有支撑时不允许放置（放下去立刻消失，属于数据层面的撤销，不出声） */
+    onPlace(world: BlockWorld, x: number, y: number, z: number): void {
+        if (!this.hasSupport(world, x, y, z)) {
+            world.setBlock(x, y, z, 0, 'silent')
+        }
+    }
+
+    private hasSupport(world: BlockWorld, x: number, y: number, z: number): boolean {
+        const belowDef = registry.get(world.getBlock(x, y - 1, z))
+        return !!belowDef && belowDef.solid
     }
 }

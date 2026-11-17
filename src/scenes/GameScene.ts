@@ -182,16 +182,19 @@ export class GameScene extends Scene {
      * 按“变了什么”驱动，而不是按“谁触发的”，所以植物失去支撑、沙子悬空这类
      * 连锁反应也会有声音；纯数据搬运（例如沙子转成掉落实体）标记为 silent。
      */
-    private onBlockChanged = ({ oldId, newId, cause }: BlockChange) => {
+    private onBlockChanged = ({ x, y, z, oldId, newId, cause }: BlockChange) => {
         if (cause === 'silent') return
+
+        // 用方块中心作为音源位置，交给 SoundManager 做距离衰减
+        const at = { x: x + 0.5, y: y + 0.5, z: z + 0.5 }
 
         if (oldId !== 0) {
             const oldBlock = registry.get(oldId)
-            if (oldBlock) this.sounds.playBlockBreak(oldBlock.sound)
+            if (oldBlock) this.sounds.playBlockBreak(oldBlock.sound, at)
         }
         if (newId !== 0 && cause === 'player-place') {
             const newBlock = registry.get(newId)
-            if (newBlock) this.sounds.playBlockPlace(newBlock.sound)
+            if (newBlock) this.sounds.playBlockPlace(newBlock.sound, at)
         }
     }
 
