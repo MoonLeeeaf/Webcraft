@@ -34,6 +34,15 @@ export class SoundManager {
 
     /** 播放一次方块被破坏的音效 */
     public playBlockBreak(group: DigSoundGroup) {
+        this.playDig(group)
+    }
+
+    /** 播放一次方块放置的音效（原版 1.12 的 .place 事件与 .break 共用 dig/* 素材） */
+    public playBlockPlace(group: DigSoundGroup) {
+        this.playDig(group)
+    }
+
+    private playDig(group: DigSoundGroup) {
         const list = this.buffers.get(group)
         if (!list || list.length === 0) return
 
@@ -44,7 +53,7 @@ export class SoundManager {
 
         const source = ctx.createBufferSource()
         source.buffer = list[this.pickVariant(group, list.length)]
-        // 轻微随机音高/音量，避免连续挖同一方块时听起来像机关枪
+        // 轻微随机音高/音量，避免连续操作同一方块时听起来像机关枪
         source.playbackRate.value = 0.9 + Math.random() * 0.2
 
         const gain = ctx.createGain()

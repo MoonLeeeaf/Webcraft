@@ -174,7 +174,13 @@ export class GameScene extends Scene {
             const py = hit.y + hit.ny
             const pz = hit.z + hit.nz
             if (!this.intersectsPlayer(px, py, pz)) {
-                this.world.setBlock(px, py, pz, this.hud.getSelectedBlock())
+                const id = this.hud.getSelectedBlock()
+                if (this.world.setBlock(px, py, pz, id)) {
+                    // 草/沙等方块可能在 onPlace 里立刻自毁（无支撑、悬空掉落），
+                    // 只有真正留在原地时才出声
+                    const block = this.world.getBlock(px, py, pz) === id ? registry.get(id) : undefined
+                    if (block) this.sounds.playBlockPlace(block.sound)
+                }
             }
         }
     }
