@@ -166,9 +166,6 @@ export class GameScene extends Scene {
         if (!hit) return
 
         if (type === 'break') {
-            const block = registry.get(this.world.getBlock(hit.x, hit.y, hit.z))
-            // 硬度 < 0 表示不可破坏（基岩）
-            if (!block || block.hardness < 0) return
             this.world.setBlock(hit.x, hit.y, hit.z, AIR, 'player-break')
         } else {
             const px = hit.x + hit.nx
