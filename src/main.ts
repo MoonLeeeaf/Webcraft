@@ -5,11 +5,13 @@ import { MainMenuScene } from '@/scenes/MainMenuScene'
 import { GameScene } from '@/scenes/GameScene'
 import { HudRoot } from '@/ui/hud/HudRoot'
 import { ItemIconCache } from '@/ui/hud/ItemIconCache'
+import { SoundManager } from '@/audio/SoundManager'
 
 const container = document.getElementById('game')!
 const renderer = new Renderer(container)
 const engine = new Engine()
 const scenes = new SceneManager()
+const sounds = new SoundManager()
 
 let hudRoot: HudRoot
 let icons: ItemIconCache
@@ -19,7 +21,7 @@ function showMainMenu() {
 }
 
 function startGame() {
-    scenes.replaceAll(new GameScene(renderer, scenes, icons, hudRoot, showMainMenu))
+    scenes.replaceAll(new GameScene(renderer, scenes, icons, hudRoot, sounds, showMainMenu))
 }
 
 async function init() {

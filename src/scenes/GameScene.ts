@@ -14,6 +14,8 @@ import { HudLayer } from '@/ui/hud/HudLayer'
 import { ItemIconCache } from '@/ui/hud/ItemIconCache'
 import { PauseScene } from './PauseScene'
 import { gameEvents } from '@/core/EventBus'
+import { registry } from '@/world/BlockRegistry'
+import { SoundManager } from '@/audio/SoundManager'
 import { AIR, STONE, DIRT, GRASS_BLOCK, SAND, TALL_GRASS_LOWER, SHORT_GRASS } from '@/world/blocks'
 
 const HOTBAR_SLOTS = [STONE, DIRT, GRASS_BLOCK, SAND, TALL_GRASS_LOWER, SHORT_GRASS, STONE, STONE, STONE]
@@ -37,6 +39,7 @@ export class GameScene extends Scene {
         private scenes: SceneManager,
         private icons: ItemIconCache,
         private hudRoot: HudRoot,
+        private sounds: SoundManager,
         private onQuitToTitle: () => void
     ) {
         super()
@@ -161,7 +164,11 @@ export class GameScene extends Scene {
         if (!hit) return
 
         if (type === 'break') {
-            this.world.setBlock(hit.x, hit.y, hit.z, AIR)
+            // 先取到方块定义再挖掉：音效由方块自己声明（sound），在这里统一播放
+            const block = registry.get(this.world.getBlock(hit.x, hit.y, hit.z))
+            if (this.world.setBlock(hit.x, hit.y, hit.z, AIR) && block) {
+                this.sounds.playBlockBreak(block.sound)
+            }
         } else {
             const px = hit.x + hit.nx
             const py = hit.y + hit.ny

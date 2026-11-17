@@ -8,7 +8,8 @@ export class GrassBlock extends Block {
         super({
             name: 'grass',
             opaque: true,
-            solid: true
+            solid: true,
+            sound: 'gravel'
         })
     }
 

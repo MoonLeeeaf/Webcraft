@@ -23,6 +23,7 @@ export const STONE = registry.register(new CubeBlock({
 
 export const DIRT = registry.register(new CubeBlock({
     name: 'dirt',
+    sound: 'gravel',
     texTop: 'dirt',
     texSide: 'dirt',
     texBottom: 'dirt'
@@ -30,6 +31,7 @@ export const DIRT = registry.register(new CubeBlock({
 
 export const SAND = registry.register(new FallingBlock({
     name: 'sand',
+    sound: 'sand',
     texTop: 'sand',
     texSide: 'sand',
     texBottom: 'sand'
@@ -40,6 +42,7 @@ export const GRASS_BLOCK = registry.register(new GrassBlock())
 // 1. 单格矮草
 export const SHORT_GRASS = registry.register(new CrossBlock({
     name: 'short_grass',
+    sound: 'grass',
     texture: 'tallgrass'
 }))
 
