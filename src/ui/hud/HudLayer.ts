@@ -49,6 +49,7 @@ export class HudLayer {
 
     setInputEnabled(enabled: boolean) {
         this.hotbar.setInputEnabled(enabled)
+        this.touch.setInputEnabled(enabled)
     }
 
     getSelectedBlock(): number {

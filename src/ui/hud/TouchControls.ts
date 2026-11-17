@@ -5,9 +5,17 @@ export interface TouchControlsOptions {
     scale?: number
 }
 
+/** 手指移动超过这个距离（CSS px）就视为拖动视角，不再触发点按/长按 */
+const TAP_MAX_DISTANCE = 15
+/** 按住多久触发破坏；短按仍然是放置 */
+const HOLD_TO_BREAK_MS = 250
+
 /**
  * 触屏操作层。实例归 GameScene 所有，随 HudLayer 一起销毁。
  * 不监听任何全局事件，所有监听器都挂在自己的 DOM 上，移除容器即完成清理。
+ *
+ * 视角/交互：短按放置方块，按住 HOLD_TO_BREAK_MS 破坏方块，
+ * 移动超过 TAP_MAX_DISTANCE 视为拖动视角，不会误触挖/放。
  *
  * D-pad：整个九宫格都是触摸区，按落点所在格判定方向，四角为斜向；
  * 上两角在斜向前进时显示专用行进图标。
@@ -24,6 +32,12 @@ export class TouchControls {
     private lastTouchY = 0
     private touchId: number | null = null
     private touchStartTime = 0
+    private lookStartX = 0
+    private lookStartY = 0
+    private lookMoved = false
+    private holdFired = false
+    private holdTimer: number | null = null
+    private inputEnabled = true
     private isTouchDevice = false
 
     private forwardBtn!: HTMLElement
@@ -78,6 +92,33 @@ export class TouchControls {
         if (!flying) this.centerHeld = false
     }
 
+    /**
+     * 暂停/恢复时由 HudLayer 调用。禁用时清掉按住状态，
+     * 避免恢复后残留方向键，或长按计时器在暂停期间触发挖掘。
+     */
+    public setInputEnabled(enabled: boolean) {
+        this.inputEnabled = enabled
+        if (enabled) return
+
+        this.clearHoldTimer()
+        this.touchId = null
+        this.lookMoved = false
+        this.holdFired = false
+        this.dpadTouchId = null
+        this.flyTouchId = null
+        this.centerHeld = false
+
+        const state = this.player.inputState
+        state.forward = 0
+        state.backward = 0
+        state.left = 0
+        state.right = 0
+        state.jump = false
+        state.down = false
+        state.sprint = false
+        this.applyDirections(false, false, false, false)
+    }
+
     private injectStyles(scale: number) {
         if (document.getElementById('touch-styles')) return
         const style = document.createElement('style')
@@ -103,6 +144,7 @@ export class TouchControls {
                 z-index: 200;
                 display: none;
                 user-select: none;
+                -webkit-touch-callout: none;
             }
             .touch-btn {
                 position: absolute;
@@ -237,55 +279,11 @@ export class TouchControls {
         })
         this.container.appendChild(pauseBtn)
 
-        // 1. 视角滑动与短按/长按
-        let maxDragDistance = 0
-
-        lookArea.addEventListener('touchstart', (e) => {
-            const touch = e.changedTouches[0]
-            this.touchId = touch.identifier
-            this.lastTouchX = touch.clientX
-            this.lastTouchY = touch.clientY
-            this.touchStartTime = performance.now()
-            maxDragDistance = 0
-        })
-
-        lookArea.addEventListener('touchmove', (e) => {
-            for (let i = 0; i < e.changedTouches.length; i++) {
-                const touch = e.changedTouches[i]
-                if (touch.identifier === this.touchId) {
-                    const dx = touch.clientX - this.lastTouchX
-                    const dy = touch.clientY - this.lastTouchY
-
-                    const dist = Math.sqrt(dx * dx + dy * dy)
-                    maxDragDistance = Math.max(maxDragDistance, dist)
-
-                    this.player.yaw -= dx * 0.005
-                    this.player.pitch -= dy * 0.005
-                    const maxPitch = Math.PI / 2 - 0.01
-                    this.player.pitch = Math.max(-maxPitch, Math.min(maxPitch, this.player.pitch))
-
-                    this.lastTouchX = touch.clientX
-                    this.lastTouchY = touch.clientY
-                }
-            }
-        })
-
-        lookArea.addEventListener('touchend', (e) => {
-            for (let i = 0; i < e.changedTouches.length; i++) {
-                if (e.changedTouches[i].identifier === this.touchId) {
-                    this.touchId = null
-                    const duration = performance.now() - this.touchStartTime
-
-                    if (maxDragDistance < 15) {
-                        if (duration < 200) {
-                            gameEvents.emit('touch-place-block')
-                        } else {
-                            gameEvents.emit('touch-break-block')
-                        }
-                    }
-                }
-            }
-        })
+        // 1. 视角滑动与短按/长按（点按放置，按住破坏）
+        lookArea.addEventListener('touchstart', this.onLookStart, { passive: false })
+        lookArea.addEventListener('touchmove', this.onLookMove, { passive: false })
+        lookArea.addEventListener('touchend', this.onLookEnd)
+        lookArea.addEventListener('touchcancel', this.onLookCancel)
 
         // 2. D-Pad：整个九宫格都是触摸区，按落点所在格决定方向（四角为斜向）
         //    手指滑动可以切换方向，不必抬起；中心键区域交给跳跃逻辑
@@ -305,7 +303,111 @@ export class TouchControls {
         return null
     }
 
+    // === 视角区手势：拖动 = 转视角；短按 = 放置；按住 = 破坏 ===
+
+    private onLookStart = (e: TouchEvent) => {
+        // 已经有一根手指在控制视角时忽略额外触点，避免手掌/第二根手指
+        // 覆盖 touchId 后，原来那根手指抬起时收不到点击
+        if (!this.inputEnabled || this.touchId !== null) return
+
+        const touch = e.changedTouches[0]
+        if (!touch) return
+
+        e.preventDefault()
+        this.touchId = touch.identifier
+        this.lastTouchX = touch.clientX
+        this.lastTouchY = touch.clientY
+        this.lookStartX = touch.clientX
+        this.lookStartY = touch.clientY
+        this.touchStartTime = performance.now()
+        this.lookMoved = false
+        this.holdFired = false
+
+        this.clearHoldTimer()
+        this.holdTimer = window.setTimeout(() => {
+            this.holdTimer = null
+            if (!this.inputEnabled || this.touchId === null || this.lookMoved) return
+
+            // 按住到阈值就立即破坏，不必等抬手
+            this.holdFired = true
+            gameEvents.emit('touch-break-block')
+        }, HOLD_TO_BREAK_MS)
+    }
+
+    private onLookMove = (e: TouchEvent) => {
+        if (this.touchId === null) return
+
+        const touch = this.findTouch(e.changedTouches, this.touchId)
+        if (!touch) return
+
+        e.preventDefault()
+
+        // 用「离起点的距离」而不是单次移动距离判断拖动：
+        // 慢慢拖动时单次位移很小，但累计移动可能已经很远
+        const moved = Math.hypot(touch.clientX - this.lookStartX, touch.clientY - this.lookStartY)
+        if (!this.lookMoved && moved > TAP_MAX_DISTANCE) {
+            this.lookMoved = true
+            this.clearHoldTimer()
+        }
+
+        this.player.yaw -= (touch.clientX - this.lastTouchX) * 0.005
+        this.player.pitch -= (touch.clientY - this.lastTouchY) * 0.005
+        const maxPitch = Math.PI / 2 - 0.01
+        this.player.pitch = Math.max(-maxPitch, Math.min(maxPitch, this.player.pitch))
+
+        this.lastTouchX = touch.clientX
+        this.lastTouchY = touch.clientY
+    }
+
+    private onLookEnd = (e: TouchEvent) => {
+        if (this.touchId === null) return
+
+        const touch = this.findTouch(e.changedTouches, this.touchId)
+        if (!touch) return
+
+        e.preventDefault()
+
+        const duration = performance.now() - this.touchStartTime
+        const moved = this.lookMoved
+        const fired = this.holdFired
+
+        this.clearHoldTimer()
+        this.touchId = null
+        this.lookMoved = false
+        this.holdFired = false
+
+        // 拖动视角，或者按住时已经破坏过了：抬手不再触发别的操作
+        if (moved || fired) return
+
+        if (duration >= HOLD_TO_BREAK_MS) {
+            // 兜底：计时器被浏览器节流/延迟时，仍按长按处理
+            gameEvents.emit('touch-break-block')
+        } else {
+            gameEvents.emit('touch-place-block')
+        }
+    }
+
+    private onLookCancel = (e: TouchEvent) => {
+        if (this.touchId === null) return
+
+        const touch = this.findTouch(e.changedTouches, this.touchId)
+        if (!touch) return
+
+        this.clearHoldTimer()
+        this.touchId = null
+        this.lookMoved = false
+        this.holdFired = false
+    }
+
+    private clearHoldTimer() {
+        if (this.holdTimer !== null) {
+            clearTimeout(this.holdTimer)
+            this.holdTimer = null
+        }
+    }
+
     private onDpadStart = (e: TouchEvent) => {
+        if (!this.inputEnabled) return
         // 中心键自己处理跳跃/飞行，不参与方向判定
         if (e.target === this.centerBtn) return
 
@@ -426,6 +528,7 @@ export class TouchControls {
         }
 
         centerBtn.addEventListener('touchstart', (e) => {
+            if (!this.inputEnabled) return
             e.preventDefault()
             const touch = e.changedTouches[0]
             this.flyTouchId = touch.identifier
@@ -477,6 +580,7 @@ export class TouchControls {
     }
 
     public dispose() {
+        this.clearHoldTimer()
         this.container?.remove()
         this.container = undefined
     }
