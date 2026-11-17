@@ -17,7 +17,7 @@ export class TallGrassLowerBlock extends CrossBlock {
         
         // 如果底下没东西，或者底下也是植物，直接取消放置
         if (!belowDef || !belowDef.solid) {
-            world.setBlock(x, y, z, 0, 'silent')
+            world.setBlock(x, y, z, 0, 'rollback')
             return
         }
 
@@ -28,7 +28,7 @@ export class TallGrassLowerBlock extends CrossBlock {
             world.setBlock(x, y + 1, z, upperId)
         } else {
             // 上方被挡住了，取消放置
-            world.setBlock(x, y, z, 0, 'silent')
+            world.setBlock(x, y, z, 0, 'rollback')
         }
     }
 
@@ -62,7 +62,7 @@ export class TallGrassUpperBlock extends CrossBlock {
         const lowerId = registry.getByName('tall_grass_lower')?.id ?? 0
         // 如果玩家试图直接把上半段放在空气里（或者草上面），底部没有对应下半段，直接死掉
         if (world.getBlock(x, y - 1, z) !== lowerId) {
-            world.setBlock(x, y, z, 0, 'silent')
+            world.setBlock(x, y, z, 0, 'rollback')
         }
     }
 

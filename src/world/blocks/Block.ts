@@ -23,8 +23,9 @@ export interface BlockWorld {
  * - player-break / player-place：玩家交互
  * - auto：连锁反应（植物失去支撑、沙子悬空等），仍然应该有声音
  * - silent：纯逻辑上的移除（例如转化成一个掉落实体），不该出声
+ * - rollback：放置被自己的 onPlace 撤销（无支撑的植物），代表“没放成”，不该出声
  */
-export type BlockChangeCause = 'player-break' | 'player-place' | 'auto' | 'silent'
+export type BlockChangeCause = 'player-break' | 'player-place' | 'auto' | 'silent' | 'rollback'
 
 export abstract class Block {
     id = -1

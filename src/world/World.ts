@@ -24,8 +24,18 @@ export class World {
      */
     public onBlockChanged?: (change: BlockChange) => void
 
+    /**
+     * onPlace 里撤销放置时记录的位置（cause = 'rollback'）。
+     * 用来把“放置失败”归因到外层那次 setBlock 上，和沙子的 silent 数据搬迁区分开。
+     */
+    private rollbackPos: string | null = null
+
     private key(cx: number, cz: number) {
         return `${cx},${cz}`
+    }
+
+    private posKey(x: number, y: number, z: number) {
+        return `${x},${y},${z}`
     }
 
     getChunk(cx: number, cz: number): Chunk | undefined {
@@ -79,20 +89,42 @@ export class World {
         // 【关键】把当前区块标脏
         this.dirtyChunks.add(this.key(cx, cz))
 
+        if (cause === 'rollback') {
+            // 记下位置，外层那次放置要靠它知道“没放成”
+            this.rollbackPos = this.posKey(wx, wy, wz)
+        }
+
         if (oldId !== 0) {
             const oldDef = registry.get(oldId)
             if (oldDef) oldDef.onBreak(this, wx, wy, wz)
         }
 
+        let rolledBack = false
         if (id !== 0) {
             const newDef = registry.get(id)
-            if (newDef) newDef.onPlace(this, wx, wy, wz)
+            if (newDef) {
+                // 保存/恢复而不是直接清空：onPlace 里可能嵌套放置别的方块
+                // （例如双格草长上半段），那些成功放置不应该抹掉本层刚记下的标记
+                const savedRollbackPos = this.rollbackPos
+                this.rollbackPos = null
+                newDef.onPlace(this, wx, wy, wz)
+                // onPlace 里如果撤销掉了刚放的方块，这次放置对外就是 rollback
+                rolledBack = this.rollbackPos === this.posKey(wx, wy, wz)
+                this.rollbackPos = savedRollbackPos
+            }
         }
 
         this.notifyNeighbors(wx, wy, wz)
 
         // 连锁反应会在这里递归触发，同样会上报，表现层只按“变了什么”反应
-        this.onBlockChanged?.({ x: wx, y: wy, z: wz, oldId, newId: id, cause })
+        this.onBlockChanged?.({
+            x: wx,
+            y: wy,
+            z: wz,
+            oldId,
+            newId: id,
+            cause: rolledBack ? 'rollback' : cause,
+        })
         return true
     }
 

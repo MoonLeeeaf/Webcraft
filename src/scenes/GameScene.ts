@@ -183,7 +183,8 @@ export class GameScene extends Scene {
      * 连锁反应也会有声音；纯数据搬运（例如沙子转成掉落实体）标记为 silent。
      */
     private onBlockChanged = ({ x, y, z, oldId, newId, cause }: BlockChange) => {
-        if (cause === 'silent') return
+        // silent：数据搬运（沙子转成掉落实体）；rollback：放置没成功
+        if (cause === 'silent' || cause === 'rollback') return
 
         // 用方块中心作为音源位置，交给 SoundManager 做距离衰减
         const at = { x: x + 0.5, y: y + 0.5, z: z + 0.5 }

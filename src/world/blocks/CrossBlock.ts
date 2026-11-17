@@ -26,10 +26,10 @@ export class CrossBlock extends Block {
         }
     }
 
-    /** 没有支撑时不允许放置（放下去立刻消失，属于数据层面的撤销，不出声） */
+    /** 没有支撑时不允许放置（放下去立刻消失，标记 rollback 让外层知道“没放成”） */
     onPlace(world: BlockWorld, x: number, y: number, z: number): void {
         if (!this.hasSupport(world, x, y, z)) {
-            world.setBlock(x, y, z, 0, 'silent')
+            world.setBlock(x, y, z, 0, 'rollback')
         }
     }
 
