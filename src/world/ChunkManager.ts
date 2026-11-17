@@ -3,7 +3,13 @@ import { World } from './World'
 import { TerrainGenerator } from './generator/TerrainGenerator'
 import { meshChunk } from './mesher/greedy'
 import { Renderer } from '@/render/Renderer'
-import { CHUNK_SIZE } from '@/config/constants'
+import { CHUNK_LAYERS, CHUNK_SIZE } from '@/config/constants'
+
+interface ChunkTask {
+    cx: number
+    cy: number
+    cz: number
+}
 
 export class ChunkManager {
     private world: World
@@ -15,7 +21,7 @@ export class ChunkManager {
     private renderDistance = 4 // 4 意味着 9x9 的区块范围
 
     // 加载与卸载队列
-    private loadQueue: { cx: number, cz: number }[] = []
+    private loadQueue: ChunkTask[] = []
     private unloadQueue: string[] = []
 
     private lastPlayerCX = Infinity
@@ -27,25 +33,29 @@ export class ChunkManager {
         this.renderer = renderer
     }
 
+    private key(cx: number, cy: number, cz: number) {
+        return `${cx},${cy},${cz}`
+    }
+
     // 获取或生成单个区块的网格并加入场景（供主循环调用）
-    private buildChunkMesh(cx: number, cz: number) {
-        const chunk = this.world.getOrCreateChunk(cx, cz)
-        
-        // 如果还没生成地形数据
-        if (!chunk) return
-        
-        this.gen.fillChunk(chunk) // 简单起见，暂时每次调用时如果为空才填充，具体看 TerrainGenerator 实现
-        
+    private buildChunkMesh(cx: number, cy: number, cz: number) {
+        const chunk = this.world.getOrCreateChunk(cx, cy, cz)
+
+        this.gen.fillChunk(chunk)
+
+        // 空气层不生成网格：世界很高，绝大多数纵向层是空的
+        if (chunk.isEmpty) return
+
         const geometries = meshChunk(this.world, chunk)
         if (geometries.size > 0) {
-            const group = this.renderer.addChunkMesh(cx, cz, geometries)
-            this.meshes.set(`${cx},${cz}`, group)
+            const group = this.renderer.addChunkMesh(cx, cy, cz, geometries)
+            this.meshes.set(this.key(cx, cy, cz), group)
         }
     }
 
     // 强制重建某个区块的网格（挖方块时调用）
-    public rebuildChunk(cx: number, cz: number) {
-        const key = `${cx},${cz}`
+    public rebuildChunk(cx: number, cy: number, cz: number) {
+        const key = this.key(cx, cy, cz)
         // 销毁旧 Mesh
         const oldGroup = this.meshes.get(key)
         if (oldGroup) {
@@ -57,11 +67,11 @@ export class ChunkManager {
         }
 
         // 如果这个区块还在当前加载范围内，重新生成
-        const chunk = this.world.getChunk(cx, cz)
-        if (chunk) {
+        const chunk = this.world.getChunk(cx, cy, cz)
+        if (chunk && !chunk.isEmpty) {
             const geometries = meshChunk(this.world, chunk)
             if (geometries.size > 0) {
-                const group = this.renderer.addChunkMesh(cx, cz, geometries)
+                const group = this.renderer.addChunkMesh(cx, cy, cz, geometries)
                 this.meshes.set(key, group)
             }
         }
@@ -84,8 +94,8 @@ export class ChunkManager {
         while (this.loadQueue.length > 0 && processed < 2) {
             const task = this.loadQueue.shift()!
             // 如果在队列处理期间玩家又走远了，可能这个区块已经被放进 unloadQueue 了
-            if (!this.world.getChunk(task.cx, task.cz)) {
-                this.buildChunkMesh(task.cx, task.cz)
+            if (!this.world.getChunk(task.cx, task.cy, task.cz)) {
+                this.buildChunkMesh(task.cx, task.cy, task.cz)
             }
             processed++
         }
@@ -100,8 +110,8 @@ export class ChunkManager {
                 })
                 this.meshes.delete(key)
             }
-            const [ucx, ucz] = key.split(',').map(Number)
-            this.world.removeChunk(ucx, ucz)
+            const [ucx, ucy, ucz] = key.split(',').map(Number)
+            this.world.removeChunk(ucx, ucy, ucz)
         }
         this.unloadQueue = []
     }
@@ -120,35 +130,46 @@ export class ChunkManager {
         this.lastPlayerCZ = Infinity
     }
 
-    private updateQueues(pcx: number, pcz: number) {        const requiredChunks = new Set<string>()
+    private updateQueues(pcx: number, pcz: number) {
+        const requiredChunks = new Set<string>()
 
-        // 1. 生成需要的区块列表（这里用正方形视距，简单）
+        // 1. 生成需要的区块列表（水平正方形视距 × 全部纵向层）
         for (let x = -this.renderDistance; x <= this.renderDistance; x++) {
             for (let z = -this.renderDistance; z <= this.renderDistance; z++) {
                 const cx = pcx + x
                 const cz = pcz + z
-                const key = `${cx},${cz}`
-                requiredChunks.add(key)
+                for (let cy = 0; cy < CHUNK_LAYERS; cy++) {
+                    const key = this.key(cx, cy, cz)
+                    requiredChunks.add(key)
 
-                // 如果内存里没有这个区块，加入加载队列
-                if (!this.world.getChunk(cx, cz)) {
-                    // 防止重复加入队列
-                    if (!this.loadQueue.some(t => t.cx === cx && t.cz === cz)) {
-                        this.loadQueue.push({ cx, cz })
+                    // 如果内存里没有这个区块，加入加载队列
+                    if (!this.world.getChunk(cx, cy, cz)) {
+                        // 防止重复加入队列
+                        if (!this.loadQueue.some(t => t.cx === cx && t.cy === cy && t.cz === cz)) {
+                            this.loadQueue.push({ cx, cy, cz })
+                        }
                     }
                 }
             }
         }
 
-        // 2. 按距离排序，优先加载离玩家最近的
+        // 2. 按水平距离排序，优先加载离玩家最近的；同距离时先加载低层（地面）
         this.loadQueue.sort((a, b) => {
             const dA = (a.cx - pcx) ** 2 + (a.cz - pcz) ** 2
             const dB = (b.cx - pcx) ** 2 + (b.cz - pcz) ** 2
-            return dA - dB
+            if (dA !== dB) return dA - dB
+            return a.cy - b.cy
         })
 
-        // 3. 找出需要卸载的区块
-        for (const key of this.meshes.keys()) {
+        // 3. 丢弃已经远离的待加载任务
+        this.loadQueue = this.loadQueue.filter(t =>
+            requiredChunks.has(this.key(t.cx, t.cy, t.cz))
+        )
+
+        // 4. 找出需要卸载的区块。必须遍历世界而不是只遍历有网格的区块，
+        //    否则空层（没有网格）永远不会被卸载，内存会随探索一直增长。
+        for (const [cx, cy, cz] of this.world.chunkCoords()) {
+            const key = this.key(cx, cy, cz)
             if (!requiredChunks.has(key)) {
                 this.unloadQueue.push(key)
             }

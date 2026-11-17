@@ -1,6 +1,10 @@
 export const CHUNK_SIZE = 16
 export const CHUNK_PADDED = CHUNK_SIZE + 2
-export const WORLD_HEIGHT = 16      // 简化：世界只 1 层 chunk 高
+
+// 世界总高度（格）。纵向按 CHUNK_SIZE 分层，必须是 CHUNK_SIZE 的整数倍。
+export const WORLD_HEIGHT = 128
+// 纵向 chunk 层数（cy 的合法范围是 0..CHUNK_LAYERS-1）
+export const CHUNK_LAYERS = WORLD_HEIGHT / CHUNK_SIZE
 
 export const TICK_RATE = 30
 export const TICK_MS = 1000 / TICK_RATE

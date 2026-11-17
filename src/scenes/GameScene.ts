@@ -118,8 +118,8 @@ export class GameScene extends Scene {
         if (this.world.dirtyChunks.size === 0) return
 
         for (const key of this.world.dirtyChunks) {
-            const [cx, cz] = key.split(',').map(Number)
-            this.chunkManager.rebuildChunk(cx, cz)
+            const [cx, cy, cz] = key.split(',').map(Number)
+            this.chunkManager.rebuildChunk(cx, cy, cz)
         }
         this.world.dirtyChunks.clear()
     }

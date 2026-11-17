@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { registry } from '@/world/BlockRegistry'
 import { MaterialDesc } from '@/world/blocks/MaterialDesc'
+import { CHUNK_SIZE } from '@/config/constants'
 
 export class Renderer {
     scene: THREE.Scene
@@ -167,9 +168,9 @@ export class Renderer {
         return new THREE.MeshLambertMaterial({ map: texture, vertexColors: true })
     }
 
-    addChunkMesh(cx: number, cz: number, geometries: Map<string, THREE.BufferGeometry>) {
+    addChunkMesh(cx: number, cy: number, cz: number, geometries: Map<string, THREE.BufferGeometry>) {
         const group = new THREE.Group()
-        group.position.set(cx * 16, 0, cz * 16)
+        group.position.set(cx * CHUNK_SIZE, cy * CHUNK_SIZE, cz * CHUNK_SIZE)
 
         for (const [texName, geo] of geometries) {
             const mesh = new THREE.Mesh(geo, this.getMaterial(texName))

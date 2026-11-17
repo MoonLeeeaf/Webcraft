@@ -6,11 +6,18 @@ export class Chunk {
     readonly cy: number;
     readonly cz: number;
 
+    // 非空气方块数量：用来跳过空层，避免为空气层生成网格
+    private nonAirCount = 0;
+
     constructor(cx: number, cy: number, cz: number) {
         this.data = new Uint16Array(CHUNK_PADDED ** 3);
         this.cx = cx;
         this.cy = cy;
         this.cz = cz;
+    }
+
+    get isEmpty(): boolean {
+        return this.nonAirCount === 0;
     }
 
     // 带 padding 的索引：[x+1][y+1][z+1]
@@ -36,6 +43,13 @@ export class Chunk {
         if (x < 0 || x >= CHUNK_SIZE
             || y < 0 || y >= CHUNK_SIZE
             || z < 0 || z >= CHUNK_SIZE) return;
-        this.data[this.idx(x, y, z)] = id;
+
+        const i = this.idx(x, y, z);
+        const old = this.data[i];
+        if (old === id) return;
+
+        this.data[i] = id;
+        if (old === 0) this.nonAirCount++;
+        else if (id === 0) this.nonAirCount--;
     }
 }

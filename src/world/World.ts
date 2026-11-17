@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from '@/config/constants'
+import { CHUNK_LAYERS, CHUNK_SIZE, WORLD_HEIGHT } from '@/config/constants'
 import { Chunk } from '@/world/Chunk'
 import { registry } from './BlockRegistry'
 import type { BlockChangeCause } from './blocks/Block'
@@ -30,64 +30,72 @@ export class World {
      */
     private rollbackPos: string | null = null
 
-    private key(cx: number, cz: number) {
-        return `${cx},${cz}`
+    private key(cx: number, cy: number, cz: number) {
+        return `${cx},${cy},${cz}`
     }
 
     private posKey(x: number, y: number, z: number) {
         return `${x},${y},${z}`
     }
 
-    getChunk(cx: number, cz: number): Chunk | undefined {
-        return this.chunks.get(this.key(cx, cz))
+    getChunk(cx: number, cy: number, cz: number): Chunk | undefined {
+        return this.chunks.get(this.key(cx, cy, cz))
     }
 
-    getOrCreateChunk(cx: number, cz: number): Chunk {
-        const k = this.key(cx, cz)
+    getOrCreateChunk(cx: number, cy: number, cz: number): Chunk {
+        const k = this.key(cx, cy, cz)
         let c = this.chunks.get(k)
         if (!c) {
-            // 注意这里 cy 暂时写死 0，如果以后有纵向多区块，需要改
-            c = new Chunk(cx, 0, cz)
+            c = new Chunk(cx, cy, cz)
             this.chunks.set(k, c)
         }
         return c
     }
 
     // 【新增】卸载区块，释放内存
-    removeChunk(cx: number, cz: number): void {
-        const k = this.key(cx, cz)
-        const chunk = this.chunks.get(k)
-        if (chunk) {
-            // 如果需要，这里可以清理 chunk 内部的数据结构
-            this.chunks.delete(k)
+    removeChunk(cx: number, cy: number, cz: number): void {
+        this.chunks.delete(this.key(cx, cy, cz))
+    }
+
+    /** 遍历所有已加载区块的坐标（ChunkManager 用来做卸载） */
+    *chunkCoords(): IterableIterator<[number, number, number]> {
+        for (const key of this.chunks.keys()) {
+            const [cx, cy, cz] = key.split(',').map(Number)
+            yield [cx, cy, cz]
         }
     }
 
     getBlock(wx: number, wy: number, wz: number): number {
+        if (wy < 0 || wy >= WORLD_HEIGHT) return 0
         const cx = Math.floor(wx / CHUNK_SIZE)
+        const cy = Math.floor(wy / CHUNK_SIZE)
         const cz = Math.floor(wz / CHUNK_SIZE)
-        const c = this.chunks.get(this.key(cx, cz))
+        const c = this.chunks.get(this.key(cx, cy, cz))
         if (!c) return 0
-        return c.get(wx - cx * CHUNK_SIZE, wy, wz - cz * CHUNK_SIZE)
+        return c.get(wx - cx * CHUNK_SIZE, wy - cy * CHUNK_SIZE, wz - cz * CHUNK_SIZE)
     }
 
     setBlock(wx: number, wy: number, wz: number, id: number, cause: BlockChangeCause = 'auto'): boolean {
+        if (wy < 0 || wy >= WORLD_HEIGHT) return false
+
         const cx = Math.floor(wx / CHUNK_SIZE)
+        const cy = Math.floor(wy / CHUNK_SIZE)
         const cz = Math.floor(wz / CHUNK_SIZE)
-        const c = this.chunks.get(this.key(cx, cz))
+        const c = this.chunks.get(this.key(cx, cy, cz))
         if (!c) return false
 
         const lx = wx - cx * CHUNK_SIZE
+        const ly = wy - cy * CHUNK_SIZE
         const lz = wz - cz * CHUNK_SIZE
-        if (lx < 0 || lx >= CHUNK_SIZE || wy < 0 || wy >= 16 || lz < 0 || lz >= CHUNK_SIZE) return false
+        if (lx < 0 || lx >= CHUNK_SIZE || lz < 0 || lz >= CHUNK_SIZE) return false
 
-        const oldId = c.get(lx, wy, lz)
+        const oldId = c.get(lx, ly, lz)
         if (oldId === id) return false
 
-        c.set(lx, wy, lz, id)
+        c.set(lx, ly, lz, id)
 
-        // 【关键】把当前区块标脏
-        this.dirtyChunks.add(this.key(cx, cz))
+        // 【关键】把当前区块（以及接壤的邻居）标脏
+        this.markDirtyAt(wx, wy, wz)
 
         if (cause === 'rollback') {
             // 记下位置，外层那次放置要靠它知道“没放成”
@@ -144,15 +152,26 @@ export class World {
                 if (def) def.onNeighborChanged(this, nx, ny, nz)
             }
         }
-        
-        // 为了防止修改边缘方块导致邻居区块破洞，把邻近的区块也标脏
+    }
+
+    /**
+     * 把某个方块所在的区块标脏；如果方块贴着区块边界，把接壤的邻居也标脏，
+     * 否则邻居的网格不会重建，边缘会出现破洞或残留面。
+     */
+    private markDirtyAt(wx: number, wy: number, wz: number) {
         const cx = Math.floor(wx / CHUNK_SIZE)
+        const cy = Math.floor(wy / CHUNK_SIZE)
         const cz = Math.floor(wz / CHUNK_SIZE)
         const lx = wx - cx * CHUNK_SIZE
+        const ly = wy - cy * CHUNK_SIZE
         const lz = wz - cz * CHUNK_SIZE
-        if (lx === 0) this.dirtyChunks.add(this.key(cx - 1, cz))
-        if (lx === 15) this.dirtyChunks.add(this.key(cx + 1, cz))
-        if (lz === 0) this.dirtyChunks.add(this.key(cx, cz - 1))
-        if (lz === 15) this.dirtyChunks.add(this.key(cx, cz + 1))
+
+        this.dirtyChunks.add(this.key(cx, cy, cz))
+        if (lx === 0) this.dirtyChunks.add(this.key(cx - 1, cy, cz))
+        if (lx === CHUNK_SIZE - 1) this.dirtyChunks.add(this.key(cx + 1, cy, cz))
+        if (ly === 0 && cy > 0) this.dirtyChunks.add(this.key(cx, cy - 1, cz))
+        if (ly === CHUNK_SIZE - 1 && cy < CHUNK_LAYERS - 1) this.dirtyChunks.add(this.key(cx, cy + 1, cz))
+        if (lz === 0) this.dirtyChunks.add(this.key(cx, cy, cz - 1))
+        if (lz === CHUNK_SIZE - 1) this.dirtyChunks.add(this.key(cx, cy, cz + 1))
     }
 }

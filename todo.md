@@ -27,6 +27,9 @@
 - [x] 触屏双击前进疾跑：300ms 内再次按下前进即进入疾跑（速度 6→9、FOV 70→85），松手或离开前进方向结束
 - [x] 方块破坏音效：`public/sounds/dig/*.ogg`，音效组写在 `Block.sound`（stone/gravel/sand/grass/cloth/snow/wood），由 `GameScene` 在玩家破坏成功时播放
 - [x] 矮草（`CrossBlock`）补「失去支撑自毁」：`onNeighborChanged` 自毁出声，`onPlace` 无支撑则按 `rollback` 撤销
+- [x] 世界高度扩展到 128：纵向按 16 分成 8 层 chunk，改动只重建所在层；空层不生成网格，卸载按世界中的区块遍历（空层也会被回收）
+- [ ] 地形高度仍限制在 2..14（本次只扩展可建造的竖直空间），需要更起伏的地形时再调 `TerrainGenerator`
+- [ ] 世界底部没有基岩，挖穿 y=0 会掉出世界（可加不可破坏层或坠落重生）
 - [ ] 世界数据目前没有独立的 `GameSession`，若将来要在暂停时热切换世界需要再拆一层
 
 ## 音效（待做）
