@@ -3,6 +3,9 @@ import { ItemIconCache } from './ItemIconCache'
 /**
  * 游戏内快捷栏。实例归 GameScene 所有，通过 HudLayer 挂载。
  * 顶层元素本身由 HudLayer 提供，Hotbar 只管理自己的子容器。
+ *
+ * 输入：键盘 1-9、鼠标滚轮，以及直接点按/拖动格子（触屏与鼠标都可用）。
+ * 快捷栏位于触摸层之上，点按时不会误触发视角拖动或挖/放方块。
  */
 export class Hotbar {
     private slots: number[]
@@ -11,6 +14,7 @@ export class Hotbar {
     private selectionEl: HTMLElement
     private slotEls: HTMLElement[] = []
     private inputEnabled = true
+    private activePointerId: number | null = null
 
     constructor(
         mount: HTMLElement,
@@ -50,9 +54,14 @@ export class Hotbar {
                 transform: translateX(-50%);
                 width: 364px;
                 height: 44px;
-                pointer-events: none;
+                pointer-events: auto;
+                touch-action: none;
+                user-select: none;
+                -webkit-tap-highlight-color: transparent;
                 image-rendering: pixelated;
-                z-index: 100;
+                /* 高于 TouchControls 的 200，点按快捷栏不会落到视角层 */
+                z-index: 300;
+                cursor: pointer;
             }
             .hotbar-bg {
                 position: absolute;
@@ -144,6 +153,60 @@ export class Hotbar {
     private setupInputs() {
         window.addEventListener('keydown', this.onKeyDown)
         window.addEventListener('wheel', this.onWheel)
+
+        // 触屏/鼠标：点按选格，按住横向拖动可以连续切换
+        this.container.addEventListener('pointerdown', this.onPointerDown)
+        this.container.addEventListener('pointermove', this.onPointerMove)
+        this.container.addEventListener('pointerup', this.onPointerEnd)
+        this.container.addEventListener('pointercancel', this.onPointerEnd)
+    }
+
+    private onPointerDown = (e: PointerEvent) => {
+        if (!this.inputEnabled) return
+        if (e.pointerType === 'mouse' && e.button !== 0) return
+
+        e.preventDefault()
+        this.activePointerId = e.pointerId
+        this.container.setPointerCapture(e.pointerId)
+        this.selectAt(e.clientX)
+    }
+
+    private onPointerMove = (e: PointerEvent) => {
+        if (!this.inputEnabled || e.pointerId !== this.activePointerId) return
+
+        e.preventDefault()
+        this.selectAt(e.clientX)
+    }
+
+    private onPointerEnd = (e: PointerEvent) => {
+        if (e.pointerId !== this.activePointerId) return
+
+        this.activePointerId = null
+        if (this.container.hasPointerCapture(e.pointerId)) {
+            this.container.releasePointerCapture(e.pointerId)
+        }
+    }
+
+    /** 按落点换算槽位；落在间隙或拖出快捷栏时取最近的格子 */
+    private selectAt(clientX: number) {
+        let nearest = 0
+        let nearestDistance = Infinity
+
+        for (let i = 0; i < this.slotEls.length; i++) {
+            const rect = this.slotEls[i].getBoundingClientRect()
+            if (clientX >= rect.left && clientX < rect.right) {
+                this.setIndex(i)
+                return
+            }
+
+            const distance = Math.abs(clientX - (rect.left + rect.width / 2))
+            if (distance < nearestDistance) {
+                nearestDistance = distance
+                nearest = i
+            }
+        }
+
+        this.setIndex(nearest)
     }
 
     public setInputEnabled(enabled: boolean) {
