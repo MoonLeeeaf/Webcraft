@@ -9,7 +9,7 @@ export class GrassBlock extends Block {
             name: 'grass',
             opaque: true,
             solid: true,
-            sound: 'gravel',
+            sound: 'grass',
             hardness: 0.6
         })
     }
