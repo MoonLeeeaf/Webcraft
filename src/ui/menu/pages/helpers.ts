@@ -1,8 +1,14 @@
+import { gameEvents } from '@/core/EventBus'
+
 export function createButton(text: string, onClick: () => void): HTMLButtonElement {
     const btn = document.createElement('button')
     btn.className = 'mc-button'
     btn.textContent = text
-    btn.addEventListener('click', onClick)
+    btn.addEventListener('click', () => {
+        // 按钮音效由应用层的 SoundManager 统一播放，菜单页不持有音频状态
+        gameEvents.emit('ui-sound', { name: 'click' })
+        onClick()
+    })
     return btn
 }
 

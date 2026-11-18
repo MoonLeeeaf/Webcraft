@@ -1,5 +1,5 @@
 import { DIG_SOUND_GROUPS, DIG_SOUND_VARIANTS, DigSoundGroup } from './SoundGroup'
-import { DIG_SOUNDS } from '@/config/assets'
+import { DIG_SOUNDS, UI_SOUNDS, UiSoundName } from '@/config/assets'
 
 export interface SoundPosition {
     x: number
@@ -16,8 +16,9 @@ const MAX_AUDIBLE_DISTANCE = 16
  * 用 Web Audio 而不是 <audio>：破坏方块可能连续多次触发，
  * 需要低延迟和自由重叠播放。
  *
- * 浏览器要求 AudioContext 在用户手势里创建/恢复，所以真正初始化推迟到
- * 第一次 pointerdown / keydown / touchstart；同一个手势里顺带预加载音效。
+ * 浏览器要求 AudioContext 在用户手势之后才能出声，但创建和 decodeAudioData
+ * 不需要手势。所以启动时就建好上下文并预加载，只把 resume 留到第一次
+ * pointerdown / keydown / touchstart；否则第一次点菜单按钮会来不及解码而没有声音。
  *
  * 距离衰减：由外部注入"听者位置"（通常是摄像机），按 16 格线性衰减；
  * 暂时只做远近、不做左右声像。
@@ -26,11 +27,15 @@ export class SoundManager {
     private ctx: AudioContext | null = null
     private master: GainNode | null = null
     private buffers = new Map<DigSoundGroup, AudioBuffer[]>()
+    private uiBuffers = new Map<UiSoundName, AudioBuffer>()
     private preloading: Promise<void> | null = null
     private lastVariant = new Map<DigSoundGroup, number>()
     private listenerProvider: (() => SoundPosition) | null = null
 
     constructor(private volume = 0.6) {
+        this.createContext()
+        this.startPreload()
+
         const unlock = () => this.unlock()
         window.addEventListener('pointerdown', unlock, { passive: true })
         window.addEventListener('keydown', unlock)
@@ -59,6 +64,22 @@ export class SoundManager {
     /** 播放一次方块放置的音效（原版 1.12 的 .place 事件与 .break 共用 dig/* 素材） */
     public playBlockPlace(group: DigSoundGroup, position?: SoundPosition) {
         this.playDig(group, position)
+    }
+
+    /** 播放界面音效（菜单按钮、快捷栏切换），不参与距离衰减 */
+    public playUi(name: UiSoundName) {
+        const buffer = this.uiBuffers.get(name)
+        const ctx = this.ctx
+        if (!buffer || !ctx || ctx.state === 'closed') return
+        if (ctx.state === 'suspended') void ctx.resume()
+
+        const source = ctx.createBufferSource()
+        source.buffer = buffer
+        const gain = ctx.createGain()
+        gain.gain.value = 1
+        source.connect(gain)
+        gain.connect(this.master!)
+        source.start()
     }
 
     private playDig(group: DigSoundGroup, position?: SoundPosition) {
@@ -99,43 +120,73 @@ export class SoundManager {
         return Math.max(0, 1 - distance / MAX_AUDIBLE_DISTANCE)
     }
 
-    /** 首次用户手势时初始化上下文并预加载 */
+    /** 首次用户手势时恢复上下文（如果启动时创建失败，在这里重试） */
     private unlock() {
-        if (!this.ctx) {
-            this.ctx = new AudioContext()
-            this.master = this.ctx.createGain()
-            this.master.gain.value = this.volume
-            this.master.connect(this.ctx.destination)
-        }
-        if (this.ctx.state === 'suspended') void this.ctx.resume()
+        if (!this.createContext()) return
 
-        if (!this.preloading) {
-            this.preloading = this.preload().catch((err) => {
-                console.warn('[sound] 音效预加载失败', err)
-            })
+        this.startPreload()
+        if (this.ctx!.state === 'suspended') void this.ctx!.resume()
+    }
+
+    /** 创建上下文与 master 增益；浏览器拒绝无手势创建时留到 unlock 再试 */
+    private createContext(): AudioContext | null {
+        if (this.ctx) return this.ctx
+
+        try {
+            this.ctx = new AudioContext()
+        } catch (err) {
+            console.warn('[sound] 无法创建 AudioContext，将在首次手势后重试', err)
+            return null
         }
+
+        this.master = this.ctx.createGain()
+        this.master.gain.value = this.volume
+        this.master.connect(this.ctx.destination)
+        return this.ctx
+    }
+
+    private startPreload() {
+        if (this.preloading || !this.ctx) return
+
+        this.preloading = this.preload().catch((err) => {
+            console.warn('[sound] 音效预加载失败', err)
+        })
     }
 
     private async preload() {
-        await Promise.all(DIG_SOUND_GROUPS.map((group) => this.loadGroup(group)))
+        const uiNames = Object.keys(UI_SOUNDS) as UiSoundName[]
+        await Promise.all([
+            ...DIG_SOUND_GROUPS.map((group) => this.loadGroup(group)),
+            ...uiNames.map((name) => this.loadUi(name)),
+        ])
     }
 
     private async loadGroup(group: DigSoundGroup) {
-        const ctx = this.ctx
-        if (!ctx) return
-
         const list: AudioBuffer[] = []
         for (let i = 1; i <= DIG_SOUND_VARIANTS; i++) {
-            const url = `${DIG_SOUNDS}/${group}${i}.ogg`
-            try {
-                const res = await fetch(url)
-                if (!res.ok) continue
-                list.push(await ctx.decodeAudioData(await res.arrayBuffer()))
-            } catch (err) {
-                console.warn(`[sound] 解码失败：${url}`, err)
-            }
+            const buffer = await this.loadBuffer(`${DIG_SOUNDS}/${group}${i}.ogg`)
+            if (buffer) list.push(buffer)
         }
         if (list.length > 0) this.buffers.set(group, list)
+    }
+
+    private async loadUi(name: UiSoundName) {
+        const buffer = await this.loadBuffer(UI_SOUNDS[name])
+        if (buffer) this.uiBuffers.set(name, buffer)
+    }
+
+    private async loadBuffer(url: string): Promise<AudioBuffer | null> {
+        const ctx = this.ctx
+        if (!ctx) return null
+
+        try {
+            const res = await fetch(url)
+            if (!res.ok) return null
+            return await ctx.decodeAudioData(await res.arrayBuffer())
+        } catch (err) {
+            console.warn(`[sound] 解码失败：${url}`, err)
+            return null
+        }
     }
 
     /** 随机取一个变体，并尽量不和上一次重复 */

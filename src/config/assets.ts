@@ -12,4 +12,17 @@
  */
 export const BLOCK_TEXTURES = '/minecraft/textures/blocks'
 export const GUI_TEXTURES = '/minecraft/textures/gui'
-export const DIG_SOUNDS = '/minecraft/sounds/dig'
+export const SOUNDS = '/minecraft/sounds'
+export const DIG_SOUNDS = `${SOUNDS}/dig`
+
+/**
+ * 界面音效，路径沿用 Java 资源包（`sounds/random/`）。
+ * - click：菜单按钮
+ * - pop：快捷栏切换/选中
+ */
+export const UI_SOUNDS = {
+    click: `${SOUNDS}/random/click.ogg`,
+    pop: `${SOUNDS}/random/pop.ogg`,
+} as const
+
+export type UiSoundName = keyof typeof UI_SOUNDS

@@ -5,13 +5,17 @@ import { MainMenuScene } from '@/scenes/MainMenuScene'
 import { GameScene } from '@/scenes/GameScene'
 import { HudRoot } from '@/ui/hud/HudRoot'
 import { ItemIconCache } from '@/ui/hud/ItemIconCache'
+import { gameEvents } from '@/core/EventBus'
 import { SoundManager } from '@/audio/SoundManager'
+import type { UiSoundName } from '@/config/assets'
 
 const container = document.getElementById('game')!
 const renderer = new Renderer(container)
 const engine = new Engine()
 const scenes = new SceneManager()
 const sounds = new SoundManager()
+
+gameEvents.on<{ name: UiSoundName }>('ui-sound', ({ name }) => sounds.playUi(name))
 
 let hudRoot: HudRoot
 let icons: ItemIconCache

@@ -1,3 +1,5 @@
+import type { UiSoundName } from '@/config/assets'
+
 type Handler<T = any> = (payload: T) => void
 
 export class EventBus {
@@ -32,6 +34,8 @@ export const gameEvents = new EventBus()
 export interface GameEventMap {
     'spawn-falling-block': { id: number, x: number, y: number, z: number }
     'pause-game': void
+    /** 界面音效请求：由 UI 层发出，main.ts 转给 SoundManager */
+    'ui-sound': { name: UiSoundName }
     // 以后可以在这里继续加：
     // 'player-died': void
     // 'spawn-mob': { type: string, x: number, y: number, z: number }

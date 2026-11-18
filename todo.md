@@ -50,6 +50,10 @@
 - [x] 音效改由 `World.onBlockChanged` 驱动：连锁反应（植物失去支撑、双格草另一半）也会出声，纯数据搬运标记 `silent`
 - [x] 距离衰减：音源用方块中心，听者取摄像机位置，16 格内线性衰减到 0
 - [x] 放置被 `onPlace` 撤销（无支撑的草）标记为 `rollback`，不再残留放置音
+- [x] 旧版素材来源：MCPE 0.11.0 的音频不存在于 `assets/`，而是以 `PCM_*` 全局符号嵌在 `libminecraftpe.so`（16 字节头 + 裸 PCM）；已提取 173 个并按 Java 1.12.2 目录放入 `sounds/mob/cow/`（say1-4、hurt1-3）与 `sounds/random/`（click、pop、classic_hurt、fuse、explode1）
+- [x] 界面音效：菜单按钮 `click`、快捷栏切换 `pop`（UI 层发 `ui-sound` 事件，`SoundManager` 统一播放）
+- [ ] 牛叫声、玩家受伤、TNT 点燃/爆炸目前只有素材，尚未接入实体与方块逻辑
+- [ ] 旧版爆炸素材只有一个变体（`explode1`），Java 有 4 个；以后补全或随机变调
 - [ ] 音效左右声像（目前只做了距离衰减，未接 `PannerNode`）
 - [ ] 其余音效：脚步声（`sounds/step/` 有独立素材）、落入水中等
 - [ ] 设置页音量滑条：`SoundManager.setVolume` 已就位，缺 UI 与持久化
