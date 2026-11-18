@@ -232,7 +232,8 @@ export class Player {
         }
 
         if (this.onGround) {
-            if (!wasOnGround && this.hasLandedBefore && this.fallDistance > 0.5) {
+            if (!wasOnGround && this.hasLandedBefore && this.fallDistance > 0) {
+                // 阈值交给播放层（原版 3 格以下不发声也不掉血）
                 gameEvents.emit('player-land', { distance: this.fallDistance })
             }
             this.hasLandedBefore = true

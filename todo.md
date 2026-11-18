@@ -54,7 +54,7 @@
 - [x] 旧版素材来源：MCPE 0.11.0 的音频不存在于 `assets/`，而是以 `PCM_*` 全局符号嵌在 `libminecraftpe.so`（16 字节头 + 裸 PCM）；已提取 173 个并按 Java 1.12.2 目录放入 `sounds/mob/cow/`（say1-4、hurt1-3）与 `sounds/random/`（click、pop、classic_hurt、fuse、explode1）
 - [x] 界面音效：菜单按钮 `click`（UI 层发 `ui-sound` 事件，`SoundManager` 统一播放）
 - [x] 快捷栏切换不发声（`pop` 是拾取物品的声音，等实体/掉落物系统接入后再用）
-- [x] 落地音效：按腾空后累计下落高度选 `fallsmall` / `fallbig`（≥4 格用大），素材取自 MCPE 0.11.0；飞行落地不发声
+- [x] 落地音效：按原版口径 `damage = ceil(下落 - 3)`，`damage <= 0` 不响，`<= 4` 用 `fallsmall` 否则 `fallbig`，音量 0.75；飞行落地不发声（常数见 `mcpe_constants.md`）
 - [ ] 触摸 HUD 按钮（暂停键等）点击音效
 - [ ] 牛叫声、玩家受伤、TNT 点燃/爆炸目前只有素材，尚未接入实体与方块逻辑
 - [ ] 旧版爆炸素材只有一个变体（`explode1`），Java 有 4 个；以后补全或随机变调
