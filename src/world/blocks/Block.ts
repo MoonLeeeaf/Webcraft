@@ -38,6 +38,8 @@ export abstract class Block {
     opaque: boolean
     solid: boolean
     renderType: RenderType = 'CUBE'
+    /** 相邻的同种方块是否合并面：玻璃、冰这类透明方块用，避免内部面重叠 */
+    cullSame = false
     /** 破坏音效组，只描述“听起来像什么材质”，由 GameScene 在破坏时播放 */
     sound: DigSoundGroup
     /** 硬度：< 0 不可破坏，0 瞬间破坏，> 0 供以后的生存挖掘计时使用 */

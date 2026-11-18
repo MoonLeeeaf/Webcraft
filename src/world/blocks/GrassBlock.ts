@@ -1,7 +1,6 @@
 import { Block, FaceType } from './Block'
 import { MaterialDesc } from './MaterialDesc'
-
-const GRASS_COLOR = 0x5c9a38
+import { GRASS_COLOR } from './colors'
 
 export class GrassBlock extends Block {
     constructor() {

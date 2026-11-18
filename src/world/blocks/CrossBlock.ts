@@ -4,6 +4,8 @@ import { registry } from '../BlockRegistry'
 
 export interface CrossBlockOptions extends BlockOptions {
     texture: string
+    /** 生物群系染色（草、蕨等）；花朵不要设置 */
+    color?: number
 }
 
 export class CrossBlock extends Block {
@@ -12,7 +14,14 @@ export class CrossBlock extends Block {
     constructor(options: CrossBlockOptions) {
         super({ solid: false, opaque: false, ...options })
         this.renderType = 'CROSS'
-        this.desc = { key: options.texture, type: 'simple', texture: options.texture }
+        this.desc = {
+            key: options.color !== undefined ? `${options.texture}_tinted` : options.texture,
+            type: 'simple',
+            texture: options.texture,
+            color: options.color,
+            alphaTest: 0.5,
+            doubleSide: true,
+        }
     }
 
     getMaterial(_face: FaceType): MaterialDesc {

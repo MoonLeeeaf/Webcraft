@@ -111,8 +111,12 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                                 const neighbor = [...pos]
                                 neighbor[d] += dir
                                 // 【关键】：使用 getBlockGlobal 去查邻居，实现无缝接壤
-                                if (!registry.isOpaque(getBlockGlobal(neighbor[0], neighbor[1], neighbor[2]))) {
-                                    faceType = id
+                                const neighborId = getBlockGlobal(neighbor[0], neighbor[1], neighbor[2])
+                                if (!registry.isOpaque(neighborId)) {
+                                    // 玻璃等 cullSame 方块：和同种方块相邻时不出面，避免内部重叠
+                                    if (!(def.cullSame && neighborId === id)) {
+                                        faceType = id
+                                    }
                                 }
                             }
                         }

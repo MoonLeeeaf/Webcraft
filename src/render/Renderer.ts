@@ -59,44 +59,48 @@ export class Renderer {
         await Promise.all(tasks)
     }
 
-    private loadSimpleMaterial(key: string, desc: { texture: string, color?: number }): Promise<void> {
+    private loadSimpleMaterial(key: string, desc: Extract<MaterialDesc, { type: 'simple' }>): Promise<void> {
         return new Promise((resolve) => {
-            new THREE.TextureLoader().load(`${BLOCK_TEXTURES}/${desc.texture}.png`, (texture) => {
+            const url = `${BLOCK_TEXTURES}/${desc.texture}.png`
+            new THREE.TextureLoader().load(url, (texture) => {
                 this.applyTextureSettings(texture)
-                
-                const isFoliage = desc.texture.includes('grass') || desc.texture.includes('plant') || desc.texture.includes('leaves')
-                
+
                 const mat = new THREE.MeshLambertMaterial({
                     map: texture,
                     vertexColors: true,
-                    side: isFoliage ? THREE.DoubleSide : THREE.FrontSide,
-                    alphaTest: isFoliage ? 0.5 : 0,
-                    transparent: false
+                    side: desc.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
+                    alphaTest: desc.alphaTest ?? 0,
+                    transparent: desc.transparent ?? false,
+                    depthWrite: desc.depthWrite ?? !desc.transparent,
                 })
-                
-                // 【修复】：为植物开启绿色染色
-                if (isFoliage) {
-                    mat.color.setHex(0x5c9a38)
-                } else if (desc.color !== undefined) {
+
+                if (desc.color !== undefined) {
                     mat.color.setHex(desc.color)
                 }
-                
+
                 this.materials.set(key, mat)
+                resolve()
+            }, undefined, (err) => {
+                // 缺贴图时不能一直卡在加载中；用紫黑格兜底
+                console.warn(`[Renderer] 贴图加载失败：${url}`, err)
+                this.materials.set(key, this.createMissingMaterial())
                 resolve()
             })
         })
     }
 
-    private loadCompositeMaterial(key: string, desc: { base: string, overlay: string, color: number }): Promise<void> {
+    private loadCompositeMaterial(key: string, desc: Extract<MaterialDesc, { type: 'composite' }>): Promise<void> {
         return new Promise((resolve) => {
             const baseImg = new Image()
             const overlayImg = new Image()
             let loaded = 0
+            let failed = false
 
             const onLoad = () => {
+                if (failed) return
                 loaded++
                 if (loaded < 2) return
-                
+
                 const canvas = document.createElement('canvas')
                 canvas.width = 16
                 canvas.height = 16
@@ -125,8 +129,18 @@ export class Renderer {
                 resolve()
             }
 
+            const onError = (err: unknown) => {
+                if (failed) return
+                failed = true
+                console.warn(`[Renderer] 合成贴图加载失败：${key}`, err)
+                this.materials.set(key, this.createMissingMaterial())
+                resolve()
+            }
+
             baseImg.onload = onLoad
             overlayImg.onload = onLoad
+            baseImg.onerror = onError
+            overlayImg.onerror = onError
             baseImg.src = `${BLOCK_TEXTURES}/${desc.base}.png`
             overlayImg.src = `${BLOCK_TEXTURES}/${desc.overlay}.png`
         })

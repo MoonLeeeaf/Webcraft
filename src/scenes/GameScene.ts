@@ -16,9 +16,16 @@ import { PauseScene } from './PauseScene'
 import { gameEvents } from '@/core/EventBus'
 import { registry } from '@/world/BlockRegistry'
 import { SoundManager } from '@/audio/SoundManager'
-import { AIR, STONE, DIRT, GRASS_BLOCK, SAND, TALL_GRASS_LOWER, SHORT_GRASS } from '@/world/blocks'
+import { AIR, STONE, DIRT, GRASS_BLOCK, SAND } from '@/world/blocks'
+import {
+    COBBLESTONE, PLANKS_OAK, LOG_OAK, GLASS, WOOL_WHITE,
+} from '@/world/blocks'
 
-const HOTBAR_SLOTS = [STONE, DIRT, GRASS_BLOCK, SAND, TALL_GRASS_LOWER, SHORT_GRASS, STONE, STONE, STONE]
+// 库存界面做好之前，先用 9 个常用方块占位
+const HOTBAR_SLOTS = [
+    GRASS_BLOCK, DIRT, SAND, STONE, COBBLESTONE,
+    PLANKS_OAK, LOG_OAK, GLASS, WOOL_WHITE,
+]
 
 /**
  * 一次游戏会话。拥有世界、玩家、区块、HUD 与全部游戏内输入。
