@@ -1,5 +1,5 @@
 /**
- * 方块材质音效组。对应 public/sounds/dig/<group><1-4>.ogg。
+ * 方块材质音效组。对应 assets/minecraft/sounds/dig/<group><1-4>.ogg。
  * 命名沿用 Minecraft 1.12 的 SoundType 分组。
  */
 export type DigSoundGroup = 'cloth' | 'grass' | 'gravel' | 'sand' | 'snow' | 'stone' | 'wood'

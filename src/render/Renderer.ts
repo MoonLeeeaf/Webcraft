@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { registry } from '@/world/BlockRegistry'
 import { MaterialDesc } from '@/world/blocks/MaterialDesc'
 import { CHUNK_SIZE } from '@/config/constants'
+import { BLOCK_TEXTURES } from '@/config/assets'
 
 export class Renderer {
     scene: THREE.Scene
@@ -60,7 +61,7 @@ export class Renderer {
 
     private loadSimpleMaterial(key: string, desc: { texture: string, color?: number }): Promise<void> {
         return new Promise((resolve) => {
-            new THREE.TextureLoader().load(`/blocks/${desc.texture}.png`, (texture) => {
+            new THREE.TextureLoader().load(`${BLOCK_TEXTURES}/${desc.texture}.png`, (texture) => {
                 this.applyTextureSettings(texture)
                 
                 const isFoliage = desc.texture.includes('grass') || desc.texture.includes('plant') || desc.texture.includes('leaves')
@@ -126,8 +127,8 @@ export class Renderer {
 
             baseImg.onload = onLoad
             overlayImg.onload = onLoad
-            baseImg.src = `/blocks/${desc.base}.png`
-            overlayImg.src = `/blocks/${desc.overlay}.png`
+            baseImg.src = `${BLOCK_TEXTURES}/${desc.base}.png`
+            overlayImg.src = `${BLOCK_TEXTURES}/${desc.overlay}.png`
         })
     }
 

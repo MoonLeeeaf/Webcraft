@@ -25,7 +25,7 @@
 - [x] 触屏飞行控制：默认保留前进/后退，按住中心键时才把上/下临时换成飞上/飞下并支持上下拖动升降
 - [x] 触屏 D-pad 九宫格判定：四边单方向、四角斜向，左上/右上在斜向前进时显示专用行进图标
 - [x] 触屏双击前进疾跑：300ms 内再次按下前进即进入疾跑（速度 6→9、FOV 70→85），松手或离开前进方向结束
-- [x] 方块破坏音效：`public/sounds/dig/*.ogg`，音效组写在 `Block.sound`（stone/gravel/sand/grass/cloth/snow/wood），由 `GameScene` 在玩家破坏成功时播放
+- [x] 方块破坏音效：`assets/minecraft/sounds/dig/*.ogg`，音效组写在 `Block.sound`（stone/gravel/sand/grass/cloth/snow/wood），由 `GameScene` 在玩家破坏成功时播放
 - [x] 矮草（`CrossBlock`）补「失去支撑自毁」：`onNeighborChanged` 自毁出声，`onPlace` 无支撑则按 `rollback` 撤销
 - [x] 世界高度扩展到 128：纵向按 16 分成 8 层 chunk，改动只重建所在层；空层不生成网格，卸载按世界中的区块遍历（空层也会被回收）
 - [ ] 地形高度仍限制在 2..14（本次只扩展可建造的竖直空间），需要更起伏的地形时再调 `TerrainGenerator`

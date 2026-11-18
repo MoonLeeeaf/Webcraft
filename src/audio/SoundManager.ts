@@ -1,4 +1,5 @@
 import { DIG_SOUND_GROUPS, DIG_SOUND_VARIANTS, DigSoundGroup } from './SoundGroup'
+import { DIG_SOUNDS } from '@/config/assets'
 
 export interface SoundPosition {
     x: number
@@ -125,7 +126,7 @@ export class SoundManager {
 
         const list: AudioBuffer[] = []
         for (let i = 1; i <= DIG_SOUND_VARIANTS; i++) {
-            const url = `/sounds/dig/${group}${i}.ogg`
+            const url = `${DIG_SOUNDS}/${group}${i}.ogg`
             try {
                 const res = await fetch(url)
                 if (!res.ok) continue

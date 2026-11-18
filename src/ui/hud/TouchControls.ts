@@ -1,5 +1,6 @@
 import { gameEvents } from '@/core/EventBus'
 import { Player } from '@/player/Player'
+import { GUI_TEXTURES } from '@/config/assets'
 
 export interface TouchControlsOptions {
     scale?: number
@@ -156,7 +157,7 @@ export class TouchControls {
                 position: absolute;
                 pointer-events: auto;
                 touch-action: none;
-                background-image: url('/gui/pocket/gui.png');
+                background-image: url('${GUI_TEXTURES}/pocket/gui.png');
                 background-size: ${imgSize}px ${imgSize}px; 
                 image-rendering: pixelated;
             }

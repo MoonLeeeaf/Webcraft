@@ -1,4 +1,5 @@
 import { ItemIconCache } from './ItemIconCache'
+import { GUI_TEXTURES } from '@/config/assets'
 
 /**
  * 游戏内快捷栏。实例归 GameScene 所有，通过 HudLayer 挂载。
@@ -67,7 +68,7 @@ export class Hotbar {
                 position: absolute;
                 width: 182px;
                 height: 22px;
-                background-image: url('/gui/widgets.png');
+                background-image: url('${GUI_TEXTURES}/widgets.png');
                 background-position: 0px 0px;
                 background-size: 256px 256px;
                 transform: scale(2);
@@ -79,7 +80,7 @@ export class Hotbar {
                 left: -2px;
                 width: 24px;
                 height: 24px;
-                background-image: url('/gui/widgets.png');
+                background-image: url('${GUI_TEXTURES}/widgets.png');
                 background-position: 0px -22px;
                 background-size: 256px 256px;
                 transform: scale(2);
