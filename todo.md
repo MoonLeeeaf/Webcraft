@@ -25,6 +25,7 @@
 - [x] 触屏飞行控制：默认保留前进/后退，按住中心键时才把上/下临时换成飞上/飞下并支持上下拖动升降
 - [x] 触屏 D-pad 九宫格判定：四边单方向、四角斜向，左上/右上在斜向前进时显示专用行进图标
 - [x] 触屏双击前进疾跑：300ms 内再次按下前进即进入疾跑（速度 6→9、FOV 70→85），松手或离开前进方向结束
+- [x] 飞行下降贴地：`moveAxis('y')` 下降碰到方块时不再整体退回上一帧位置，改为向下扫描并贴到方块顶面，解决悬空 `xx.31` 的问题
 - [x] 方块破坏音效：`assets/minecraft/sounds/dig/*.ogg`，音效组写在 `Block.sound`（stone/gravel/sand/grass/cloth/snow/wood），由 `GameScene` 在玩家破坏成功时播放
 - [x] 矮草（`CrossBlock`）补「失去支撑自毁」：`onNeighborChanged` 自毁出声，`onPlace` 无支撑则按 `rollback` 撤销
 - [x] 世界高度扩展到 128：纵向按 16 分成 8 层 chunk，改动只重建所在层；空层不生成网格，卸载按世界中的区块遍历（空层也会被回收）
@@ -51,7 +52,10 @@
 - [x] 距离衰减：音源用方块中心，听者取摄像机位置，16 格内线性衰减到 0
 - [x] 放置被 `onPlace` 撤销（无支撑的草）标记为 `rollback`，不再残留放置音
 - [x] 旧版素材来源：MCPE 0.11.0 的音频不存在于 `assets/`，而是以 `PCM_*` 全局符号嵌在 `libminecraftpe.so`（16 字节头 + 裸 PCM）；已提取 173 个并按 Java 1.12.2 目录放入 `sounds/mob/cow/`（say1-4、hurt1-3）与 `sounds/random/`（click、pop、classic_hurt、fuse、explode1）
-- [x] 界面音效：菜单按钮 `click`、快捷栏切换 `pop`（UI 层发 `ui-sound` 事件，`SoundManager` 统一播放）
+- [x] 界面音效：菜单按钮 `click`（UI 层发 `ui-sound` 事件，`SoundManager` 统一播放）
+- [x] 快捷栏切换不发声（`pop` 是拾取物品的声音，等实体/掉落物系统接入后再用）
+- [x] 落地音效：按腾空后累计下落高度选 `fallsmall` / `fallbig`（≥4 格用大），素材取自 MCPE 0.11.0；飞行落地不发声
+- [ ] 触摸 HUD 按钮（暂停键等）点击音效
 - [ ] 牛叫声、玩家受伤、TNT 点燃/爆炸目前只有素材，尚未接入实体与方块逻辑
 - [ ] 旧版爆炸素材只有一个变体（`explode1`），Java 有 4 个；以后补全或随机变调
 - [ ] 音效左右声像（目前只做了距离衰减，未接 `PannerNode`）

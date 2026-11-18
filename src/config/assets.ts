@@ -18,11 +18,22 @@ export const DIG_SOUNDS = `${SOUNDS}/dig`
 /**
  * 界面音效，路径沿用 Java 资源包（`sounds/random/`）。
  * - click：菜单按钮
- * - pop：快捷栏切换/选中
+ * - pop：拾取物品（暂未接入）
  */
 export const UI_SOUNDS = {
     click: `${SOUNDS}/random/click.ogg`,
     pop: `${SOUNDS}/random/pop.ogg`,
 } as const
 
+/**
+ * 玩家音效，路径沿用 Java 资源包（`sounds/damage/`）。
+ * 落地时按摔落高度在 fallSmall / fallBig 之间二选一。
+ */
+export const PLAYER_SOUNDS = {
+    fallSmall: `${SOUNDS}/damage/fallsmall.ogg`,
+    fallBig: `${SOUNDS}/damage/fallbig.ogg`,
+} as const
+
 export type UiSoundName = keyof typeof UI_SOUNDS
+export type PlayerSoundName = keyof typeof PLAYER_SOUNDS
+export type OneShotSoundName = UiSoundName | PlayerSoundName

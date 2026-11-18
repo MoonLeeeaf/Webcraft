@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { World } from '@/world/World'
 import { registry } from '@/world/BlockRegistry'
+import { gameEvents } from '@/core/EventBus'
 
 export class Player {
     position = new THREE.Vector3(0, 20, 0)
@@ -16,6 +17,11 @@ export class Player {
 
     keys: Record<string, boolean> = {}
     onGround = false
+
+    /** 本次腾空累计下落高度，用来决定落地音效的大小；落地或飞行时清零 */
+    private fallDistance = 0
+    /** 出生时从空中落到地面不算摔落，跳过一次落地音 */
+    private hasLandedBefore = false
 
     // 状态标志
     isFlying = false
@@ -211,11 +217,30 @@ export class Player {
             if (this.velocity.y < -30) this.velocity.y = -30
         }
 
+        const wasOnGround = this.onGround
         this.onGround = false
+        const yBefore = this.position.y
 
         this.moveAxis('x', this.velocity.x * dt)
         this.moveAxis('z', this.velocity.z * dt)
         this.moveAxis('y', this.velocity.y * dt)
+
+        if (this.isFlying) {
+            // 飞行不算摔落
+            this.fallDistance = 0
+            return
+        }
+
+        if (this.onGround) {
+            if (!wasOnGround && this.hasLandedBefore && this.fallDistance > 0.5) {
+                gameEvents.emit('player-land', { distance: this.fallDistance })
+            }
+            this.hasLandedBefore = true
+            this.fallDistance = 0
+        } else if (this.position.y < yBefore) {
+            // 只累计真正发生的下落，被方块挡住的那部分不算
+            this.fallDistance += yBefore - this.position.y
+        }
     }
 
     private getCollidingBlocks(): Set<string> {
@@ -258,12 +283,18 @@ export class Player {
         }
 
         if (axis === 'y') {
-            if (hitNewBlock || (amount < 0 && newBlocks.size > 0)) {
-                this.position[axis] = oldPos
-                this.velocity[axis] = 0
-                if (amount < 0 && !this.isFlying) {
+            if (amount < 0 && (hitNewBlock || newBlocks.size > 0)) {
+                // 下降时不要整体退回上一帧的位置（大步长会悬空一格），
+                // 改为向下扫描并贴到最高的实心方块顶面上
+                this.position.y = this.findLandingY(oldPos)
+                this.velocity.y = 0
+                if (!this.isFlying) {
                     this.onGround = true
                 }
+            } else if (hitNewBlock) {
+                // 上升撞到天花板：退回原位置
+                this.position.y = oldPos
+                this.velocity.y = 0
             }
         } else {
             if (hitNewBlock) {
@@ -271,5 +302,26 @@ export class Player {
                 this.velocity[axis] = 0
             }
         }
+    }
+
+    /** 从 fromY 往下找第一个与玩家水平范围重叠的实心方块，返回它的顶面高度 */
+    private findLandingY(fromY: number): number {
+        const halfW = this.width / 2
+        const minX = Math.floor(this.position.x - halfW)
+        const maxX = Math.floor(this.position.x + halfW)
+        const minZ = Math.floor(this.position.z - halfW)
+        const maxZ = Math.floor(this.position.z + halfW)
+        const startY = Math.floor(fromY - 1e-6)
+
+        for (let y = startY; y >= 0; y--) {
+            for (let x = minX; x <= maxX; x++) {
+                for (let z = minZ; z <= maxZ; z++) {
+                    if (registry.isSolid(this.world.getBlock(x, y, z))) {
+                        return y + 1
+                    }
+                }
+            }
+        }
+        return fromY
     }
 }

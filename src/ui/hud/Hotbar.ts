@@ -1,6 +1,5 @@
 import { ItemIconCache } from './ItemIconCache'
 import { GUI_TEXTURES } from '@/config/assets'
-import { gameEvents } from '@/core/EventBus'
 
 /**
  * 游戏内快捷栏。实例归 GameScene 所有，通过 HudLayer 挂载。
@@ -220,7 +219,6 @@ export class Hotbar {
 
         this.currentIndex = index
         this.updateSelection()
-        gameEvents.emit('ui-sound', { name: 'pop' })
     }
 
     public getSelectedBlock(): number {

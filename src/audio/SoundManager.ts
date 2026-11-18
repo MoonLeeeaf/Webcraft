@@ -1,5 +1,8 @@
 import { DIG_SOUND_GROUPS, DIG_SOUND_VARIANTS, DigSoundGroup } from './SoundGroup'
-import { DIG_SOUNDS, UI_SOUNDS, UiSoundName } from '@/config/assets'
+import {
+    DIG_SOUNDS, UI_SOUNDS, PLAYER_SOUNDS,
+    UiSoundName, OneShotSoundName,
+} from '@/config/assets'
 
 export interface SoundPosition {
     x: number
@@ -27,7 +30,9 @@ export class SoundManager {
     private ctx: AudioContext | null = null
     private master: GainNode | null = null
     private buffers = new Map<DigSoundGroup, AudioBuffer[]>()
-    private uiBuffers = new Map<UiSoundName, AudioBuffer>()
+    private oneShotBuffers = new Map<OneShotSoundName, AudioBuffer>()
+    /** 一次性音效的路径表：界面 + 玩家 */
+    private readonly oneShotPaths = { ...UI_SOUNDS, ...PLAYER_SOUNDS }
     private preloading: Promise<void> | null = null
     private lastVariant = new Map<DigSoundGroup, number>()
     private listenerProvider: (() => SoundPosition) | null = null
@@ -66,9 +71,20 @@ export class SoundManager {
         this.playDig(group, position)
     }
 
-    /** 播放界面音效（菜单按钮、快捷栏切换），不参与距离衰减 */
+    /** 播放界面音效（菜单按钮等），不参与距离衰减 */
     public playUi(name: UiSoundName) {
-        const buffer = this.uiBuffers.get(name)
+        this.playOneShot(name)
+    }
+
+    /** 落地音效：按摔落高度选择小/大两个素材 */
+    public playFall(distance: number) {
+        const big = distance >= 4
+        // 小摔落素材本身偏轻，再压低一点，避免每次跳跃落地都像重摔
+        this.playOneShot(big ? 'fallBig' : 'fallSmall', big ? 1 : 0.55)
+    }
+
+    private playOneShot(name: OneShotSoundName, volume = 1) {
+        const buffer = this.oneShotBuffers.get(name)
         const ctx = this.ctx
         if (!buffer || !ctx || ctx.state === 'closed') return
         if (ctx.state === 'suspended') void ctx.resume()
@@ -76,7 +92,7 @@ export class SoundManager {
         const source = ctx.createBufferSource()
         source.buffer = buffer
         const gain = ctx.createGain()
-        gain.gain.value = 1
+        gain.gain.value = volume
         source.connect(gain)
         gain.connect(this.master!)
         source.start()
@@ -154,10 +170,10 @@ export class SoundManager {
     }
 
     private async preload() {
-        const uiNames = Object.keys(UI_SOUNDS) as UiSoundName[]
+        const oneShotNames = Object.keys(this.oneShotPaths) as OneShotSoundName[]
         await Promise.all([
             ...DIG_SOUND_GROUPS.map((group) => this.loadGroup(group)),
-            ...uiNames.map((name) => this.loadUi(name)),
+            ...oneShotNames.map((name) => this.loadOneShot(name)),
         ])
     }
 
@@ -170,9 +186,9 @@ export class SoundManager {
         if (list.length > 0) this.buffers.set(group, list)
     }
 
-    private async loadUi(name: UiSoundName) {
-        const buffer = await this.loadBuffer(UI_SOUNDS[name])
-        if (buffer) this.uiBuffers.set(name, buffer)
+    private async loadOneShot(name: OneShotSoundName) {
+        const buffer = await this.loadBuffer(this.oneShotPaths[name])
+        if (buffer) this.oneShotBuffers.set(name, buffer)
     }
 
     private async loadBuffer(url: string): Promise<AudioBuffer | null> {

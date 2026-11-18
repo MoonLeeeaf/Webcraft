@@ -226,6 +226,7 @@ export class GameScene extends Scene {
         gameEvents.on('touch-break-block', this.onTouchBreak)
         gameEvents.on('touch-place-block', this.onTouchPlace)
         gameEvents.on('spawn-falling-block', this.onSpawnFallingBlock)
+        gameEvents.on('player-land', this.onPlayerLand)
         gameEvents.on('pause-game', this.onPauseRequest)
     }
 
@@ -237,6 +238,7 @@ export class GameScene extends Scene {
         gameEvents.off('touch-break-block', this.onTouchBreak)
         gameEvents.off('touch-place-block', this.onTouchPlace)
         gameEvents.off('spawn-falling-block', this.onSpawnFallingBlock)
+        gameEvents.off('player-land', this.onPlayerLand)
         gameEvents.off('pause-game', this.onPauseRequest)
     }
 
@@ -274,7 +276,6 @@ export class GameScene extends Scene {
 
     private onSpawnFallingBlock = (payload: { id: number, x: number, y: number, z: number }) => {
         if (!this.active) return
-
         const entity = new FallingBlockEntity(
             this.world,
             this.renderer,
@@ -285,6 +286,11 @@ export class GameScene extends Scene {
             (x, y, z, id) => this.world.setBlock(x, y, z, id)
         )
         this.entities.add(entity)
+    }
+
+    private onPlayerLand = ({ distance }: { distance: number }) => {
+        if (!this.active) return
+        this.sounds.playFall(distance)
     }
 
     private requestPointerLock() {
