@@ -2,15 +2,23 @@ import * as THREE from 'three'
 import { World } from '@/world/World'
 import { registry } from '@/world/BlockRegistry'
 import { gameEvents } from '@/core/EventBus'
+import {
+    GRAVITY, VERTICAL_DRAG, AIR_DRAG, GROUND_DRAG,
+    WALK_ACCEL, SPRINT_ACCEL, FLY_ACCEL, FLY_DRAG, FLY_IDLE_DRAG,
+    FLY_VERTICAL_ACCEL, FLY_VERTICAL_DRAG,
+    JUMP_VELOCITY, MAX_FALL_SPEED,
+    PLAYER_WIDTH, PLAYER_HEIGHT, EYE_HEIGHT,
+} from '@/config/physics'
 
 export class Player {
     position = new THREE.Vector3(0, 20, 0)
     prevPosition = new THREE.Vector3(0, 20, 0)
+    /** 速度单位：格 / tick（不是格 / 秒） */
     velocity = new THREE.Vector3(0, 0, 0)
 
-    width = 0.6
-    height = 1.8
-    eyeHeight = 1.62
+    width = PLAYER_WIDTH
+    height = PLAYER_HEIGHT
+    eyeHeight = EYE_HEIGHT
 
     yaw = 0
     pitch = 0
@@ -129,7 +137,7 @@ export class Player {
         this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
 
         // 动态 FOV：疾跑时拉大视野
-        const isMoving = Math.abs(this.velocity.x) > 0.1 || Math.abs(this.velocity.z) > 0.1
+        const isMoving = Math.abs(this.velocity.x) > 0.02 || Math.abs(this.velocity.z) > 0.02
         let targetFov = 70
         if (this.isFlying) targetFov = 80
         else if (this.sprinting && isMoving) targetFov = 85
@@ -143,60 +151,22 @@ export class Player {
         return this.isSprinting || this.inputState.sprint
     }
 
-    private handleInput() {
-        // 摩擦力
-        const friction = this.isFlying ? 0.9 : 0.8
-        this.velocity.x *= friction
-        this.velocity.z *= friction
-
-        let speed = 6
-        if (this.sprinting) speed = 9
-        if (this.isFlying) speed = 12
-
-        // 【修改】：结合键盘与触摸状态
+    /** 读取键盘 + 触屏输入，返回未归一化的方向 */
+    private readInput() {
         let forward = 0
         let right = 0
-        let up = 0
 
-        // 键盘按键读取
+        // 键盘
         if (this.keys['KeyW']) forward += 1
         if (this.keys['KeyS']) forward -= 1
         if (this.keys['KeyD']) right += 1
         if (this.keys['KeyA']) right -= 1
 
-        // 触摸屏读取
+        // 触屏
         forward += this.inputState.forward - this.inputState.backward
         right += this.inputState.right - this.inputState.left
 
-        // 飞行模式下垂直移动
-        if (this.isFlying) {
-            if (this.keys['Space'] || this.inputState.jump) up += 1
-            if (this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.inputState.down) up -= 1
-        }
-
-        if (forward !== 0 || right !== 0) {
-            // 归一化对角线速度，防止斜着走更快
-            const length = Math.sqrt(forward * forward + right * right)
-            forward /= length
-            right /= length
-
-            const sinY = Math.sin(this.yaw)
-            const cosY = Math.cos(this.yaw)
-            const dx = (right * cosY - forward * sinY) * speed
-            const dz = (-right * sinY - forward * cosY) * speed
-            this.velocity.x = dx
-            this.velocity.z = dz
-        }
-
-        if (this.isFlying) {
-            this.velocity.y = up * speed
-        } else {
-            // 普通模式下按空格或触摸跳跃
-            if ((this.keys['Space'] || this.inputState.jump) && this.onGround) {
-                this.velocity.y = 9
-                this.onGround = false
-            }
-        }
+        return { forward, right }
     }
 
     public toggleFlying() {
@@ -204,31 +174,75 @@ export class Player {
         this.velocity.y = 0
     }
 
-    update(dt: number) {
+    update() {
         this.prevPosition.copy(this.position)
-        this.handleInput()
-        this.applyPhysics(dt)
+        this.tickPhysics()
     }
 
-    private applyPhysics(dt: number) {
-        if (!this.isFlying) {
-            // 只有不飞行时才受重力影响
-            this.velocity.y -= 25 * dt
-            if (this.velocity.y < -30) this.velocity.y = -30
+    /**
+     * 按 MCPE 0.11 的顺序推进一个 tick（速度单位：格 / tick）：
+     * 加水平加速度 → 跳跃 / 飞行升降 → 位移 → 乘阻尼。
+     * 注意位移用的是「加速后、阻尼前」的速度，所以终端速度比存下来的速度大一档。
+     */
+    private tickPhysics() {
+        const flying = this.isFlying
+        const wasOnGround = this.onGround
+
+        // 1. 水平加速
+        const { forward, right } = this.readInput()
+        const moving = forward !== 0 || right !== 0
+
+        if (moving) {
+            const length = Math.hypot(forward, right)
+            const accel = flying ? FLY_ACCEL : this.sprinting ? SPRINT_ACCEL : WALK_ACCEL
+            const sinY = Math.sin(this.yaw)
+            const cosY = Math.cos(this.yaw)
+            this.velocity.x += ((right / length) * cosY - (forward / length) * sinY) * accel
+            this.velocity.z += (-(right / length) * sinY - (forward / length) * cosY) * accel
         }
 
-        const wasOnGround = this.onGround
+        // 2. 垂直：跳跃 / 飞行升降（飞行没有重力）
+        if (flying) {
+            let up = 0
+            if (this.keys['Space'] || this.inputState.jump) up += 1
+            if (this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.inputState.down) up -= 1
+            this.velocity.y += up * FLY_VERTICAL_ACCEL
+        } else {
+            if ((this.keys['Space'] || this.inputState.jump) && wasOnGround) {
+                this.velocity.y = JUMP_VELOCITY
+            }
+            if (this.velocity.y < -MAX_FALL_SPEED) this.velocity.y = -MAX_FALL_SPEED
+        }
+
+        // 3. 位移（阻尼在移动之后才乘）
         this.onGround = false
         const yBefore = this.position.y
+        this.moveAxis('x', this.velocity.x)
+        this.moveAxis('z', this.velocity.z)
+        this.moveY(this.velocity.y)
 
-        this.moveAxis('x', this.velocity.x * dt)
-        this.moveAxis('z', this.velocity.z * dt)
-        this.moveAxis('y', this.velocity.y * dt)
+        // 4. 阻尼
+        const drag = flying
+            ? (moving ? FLY_DRAG : FLY_IDLE_DRAG)
+            : (wasOnGround ? GROUND_DRAG : AIR_DRAG)
+        this.velocity.x *= drag
+        this.velocity.z *= drag
 
-        if (this.isFlying) {
-            // 飞行不算摔落
+        if (flying) {
+            this.velocity.y *= FLY_VERTICAL_DRAG
+        } else {
+            this.velocity.y = (this.velocity.y - GRAVITY) * VERTICAL_DRAG
+        }
+
+        // 5. 摔落距离
+        if (flying) {
             this.fallDistance = 0
             return
+        }
+
+        // 落地那一 tick 的下落也要计入，否则会少算最后一段
+        if (this.position.y < yBefore) {
+            this.fallDistance += yBefore - this.position.y
         }
 
         if (this.onGround) {
@@ -238,9 +252,23 @@ export class Player {
             }
             this.hasLandedBefore = true
             this.fallDistance = 0
-        } else if (this.position.y < yBefore) {
-            // 只累计真正发生的下落，被方块挡住的那部分不算
-            this.fallDistance += yBefore - this.position.y
+        }
+    }
+
+    /**
+     * 单 tick 最多能掉 3.92 格，一个 1 格厚的方块会被直接跨过去，
+     * 所以按 0.45 格拆成子步再逐段检测碰撞。
+     */
+    private moveY(amount: number) {
+        if (amount === 0) return
+
+        const steps = Math.max(1, Math.ceil(Math.abs(amount) / 0.45))
+        const step = amount / steps
+
+        for (let i = 0; i < steps; i++) {
+            this.moveAxis('y', step)
+            // 落地或撞头时速度被清零，剩下的子步不用走了
+            if (this.velocity.y === 0) return
         }
     }
 
@@ -287,7 +315,7 @@ export class Player {
             if (amount < 0 && (hitNewBlock || newBlocks.size > 0)) {
                 // 下降时不要整体退回上一帧的位置（大步长会悬空一格），
                 // 改为向下扫描并贴到最高的实心方块顶面上
-                this.position.y = this.findLandingY(oldPos)
+                this.position.y = this.findLandingY(oldPos, this.position.y)
                 this.velocity.y = 0
                 if (!this.isFlying) {
                     this.onGround = true
@@ -305,16 +333,20 @@ export class Player {
         }
     }
 
-    /** 从 fromY 往下找第一个与玩家水平范围重叠的实心方块，返回它的顶面高度 */
-    private findLandingY(fromY: number): number {
+    /**
+     * 从 fromY 往下找到 toY 为止，返回第一个与玩家水平范围重叠的实心方块的顶面高度。
+     * 子步保证 toY 不会离方块太远，所以扫描范围很小。
+     */
+    private findLandingY(fromY: number, toY: number): number {
         const halfW = this.width / 2
         const minX = Math.floor(this.position.x - halfW)
         const maxX = Math.floor(this.position.x + halfW)
         const minZ = Math.floor(this.position.z - halfW)
         const maxZ = Math.floor(this.position.z + halfW)
         const startY = Math.floor(fromY - 1e-6)
+        const endY = Math.max(0, Math.min(startY, Math.floor(toY)))
 
-        for (let y = startY; y >= 0; y--) {
+        for (let y = startY; y >= endY; y--) {
             for (let x = minX; x <= maxX; x++) {
                 for (let z = minZ; z <= maxZ; z++) {
                     if (registry.isSolid(this.world.getBlock(x, y, z))) {

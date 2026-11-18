@@ -104,7 +104,18 @@ else                  return 0.01 / hardness;
 
 ## Webcraft 已采用的
 
+物理常数集中在 `src/config/physics.ts`，逻辑帧率改为原版口径 **20 tick/s**，
+`Player.velocity` 的单位是**格 / tick**。
+
+- 行走 / 疾跑 / 飞行：加速度 `0.1` / `0.25`（行走 ×2.5）/ `0.05`，
+  地面阻尼 `0.546`、空中 `0.91`、飞行悬停 `0.75`
+- 重力 `0.08` + 垂直阻尼 `0.98`，跳跃初速 `0.42`，下落终速 `3.92` 格/tick
+- 飞行升降 `±0.15`、垂直阻尼 `0.6`
+- 位移在乘阻尼**之前**结算（和 `Mob::travel` 一致），所以终端位移约
+  行走 4.4 格/秒、疾跑 11 格/秒、飞行 11 格/秒、飞行升降 7.5 格/秒
+- 下落按 0.45 格拆子步，避免一个 tick 掉 3.9 格时穿过方块
 - 落地音效：`damage = ceil(distance - 3)`，`damage <= 0` 不响，`<= 4` 用 `fallsmall`、
-  否则 `fallbig`，音量 0.75（`src/audio/SoundManager.ts` `playFall`）。
-- 落地阈值不在 `Player` 里判断，`Player` 只上报真实下落距离（`player-land` 事件）。
-- 出生时从空中落到地形那一次不算摔落（`hasLandedBefore`）。
+  否则 `fallbig`，音量 0.75（`src/audio/SoundManager.ts` `playFall`）
+- 落地阈值不在 `Player` 里判断，`Player` 只上报真实下落距离（`player-land` 事件）
+- 出生时从空中落到地形那一次不算摔落（`hasLandedBefore`）
+- 拾取半径 1 格、挖掘耗时尚未接入（等掉落物和工具系统）

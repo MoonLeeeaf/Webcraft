@@ -97,9 +97,9 @@ export class GameScene extends Scene {
         if (this.paused) return
         this.tickCount++
 
-        const step = dt / 1000
-        this.player.update(step)
-        this.entities.update(step)
+        // Player 的物理常数是「每 tick」口径，Engine 已经按固定 TICK_MS 调用
+        this.player.update()
+        this.entities.update(dt / 1000)
     }
 
     render(alpha: number, frameDt: number) {
