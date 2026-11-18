@@ -8,7 +8,7 @@ export class GlassBlock extends CubeBlock {
     constructor(name: string, texture: string) {
         super({
             name,
-            sound: 'stone',
+            sound: 'glass',
             hardness: 0.3,
             opaque: false,
             texTop: texture,

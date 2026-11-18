@@ -183,7 +183,7 @@ export class SoundManager {
 
     private async loadGroup(group: DigSoundGroup) {
         const list: AudioBuffer[] = []
-        for (let i = 1; i <= DIG_SOUND_VARIANTS; i++) {
+        for (let i = 1; i <= DIG_SOUND_VARIANTS[group]; i++) {
             const buffer = await this.loadBuffer(`${DIG_SOUNDS}/${group}${i}.ogg`)
             if (buffer) list.push(buffer)
         }
