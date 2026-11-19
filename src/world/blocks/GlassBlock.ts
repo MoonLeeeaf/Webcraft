@@ -8,7 +8,10 @@ export class GlassBlock extends CubeBlock {
     constructor(name: string, texture: string) {
         super({
             name,
-            sound: 'glass',
+            // 放置玻璃是石头声（原版 block.glass.place → dig/stone1-4）
+            sound: 'stone',
+            // 破碎才是玻璃声（原版 block.glass.break → random/glass1-3）
+            breakSound: 'glass',
             hardness: 0.3,
             opaque: false,
             texTop: texture,

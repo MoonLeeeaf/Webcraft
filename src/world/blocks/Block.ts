@@ -8,8 +8,13 @@ export interface BlockOptions {
     name: string
     opaque?: boolean
     solid?: boolean
-    /** 被破坏时播放的音效组，默认 stone */
+    /** 放置音效组（以后的敲击/脚步声也用它），默认 stone */
     sound?: DigSoundGroup
+    /**
+     * 破坏音效组，不填则与 `sound` 相同。
+     * 玻璃是「放置像石头、破碎像玻璃」，所以两个字段分开。
+     */
+    breakSound?: DigSoundGroup
     /**
      * 硬度，沿用 Minecraft 口径：负数表示不可破坏（基岩 -1），
      * 0 表示瞬间破坏（花草），其余为挖掘耗时系数。
@@ -40,8 +45,10 @@ export abstract class Block {
     renderType: RenderType = 'CUBE'
     /** 相邻的同种方块是否合并面：玻璃、冰这类透明方块用，避免内部面重叠 */
     cullSame = false
-    /** 破坏音效组，只描述“听起来像什么材质”，由 GameScene 在破坏时播放 */
+    /** 放置音效组，只描述“听起来像什么材质”，由 GameScene 在摆放时播放 */
     sound: DigSoundGroup
+    /** 破坏音效组，默认与 sound 相同（玻璃是例外：石头放置音 + 玻璃碎裂声） */
+    breakSound: DigSoundGroup
     /** 硬度：< 0 不可破坏，0 瞬间破坏，> 0 供以后的生存挖掘计时使用 */
     hardness: number
 
@@ -50,6 +57,7 @@ export abstract class Block {
         this.opaque = options.opaque ?? true
         this.solid = options.solid ?? true
         this.sound = options.sound ?? 'stone'
+        this.breakSound = options.breakSound ?? this.sound
         this.hardness = options.hardness ?? 1
     }
 

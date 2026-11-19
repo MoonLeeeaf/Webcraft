@@ -1,6 +1,6 @@
-import { DIG_SOUND_GROUPS, DIG_SOUND_VARIANTS, DigSoundGroup } from './SoundGroup'
+import { DIG_SOUND_GROUPS, DIG_SOUND_GROUP_NAMES, DigSoundGroup } from './SoundGroup'
 import {
-    DIG_SOUNDS, UI_SOUNDS, PLAYER_SOUNDS,
+    UI_SOUNDS, PLAYER_SOUNDS,
     UiSoundName, OneShotSoundName,
 } from '@/config/assets'
 
@@ -66,7 +66,7 @@ export class SoundManager {
         this.playDig(group, position)
     }
 
-    /** 播放一次方块放置的音效（原版 1.12 的 .place 事件与 .break 共用 dig/* 素材） */
+    /** 播放一次方块放置的音效（放置音与破坏音可以属于不同组，例如玻璃） */
     public playBlockPlace(group: DigSoundGroup, position?: SoundPosition) {
         this.playDig(group, position)
     }
@@ -177,15 +177,16 @@ export class SoundManager {
     private async preload() {
         const oneShotNames = Object.keys(this.oneShotPaths) as OneShotSoundName[]
         await Promise.all([
-            ...DIG_SOUND_GROUPS.map((group) => this.loadGroup(group)),
+            ...DIG_SOUND_GROUP_NAMES.map((group) => this.loadGroup(group)),
             ...oneShotNames.map((name) => this.loadOneShot(name)),
         ])
     }
 
     private async loadGroup(group: DigSoundGroup) {
+        const { base, variants } = DIG_SOUND_GROUPS[group]
         const list: AudioBuffer[] = []
-        for (let i = 1; i <= DIG_SOUND_VARIANTS[group]; i++) {
-            const buffer = await this.loadBuffer(`${DIG_SOUNDS}/${group}${i}.ogg`)
+        for (let i = 1; i <= variants; i++) {
+            const buffer = await this.loadBuffer(`${base}/${group}${i}.ogg`)
             if (buffer) list.push(buffer)
         }
         if (list.length > 0) this.buffers.set(group, list)

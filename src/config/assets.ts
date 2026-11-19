@@ -14,6 +14,7 @@ export const BLOCK_TEXTURES = '/minecraft/textures/blocks'
 export const GUI_TEXTURES = '/minecraft/textures/gui'
 export const SOUNDS = '/minecraft/sounds'
 export const DIG_SOUNDS = `${SOUNDS}/dig`
+export const RANDOM_SOUNDS = `${SOUNDS}/random`
 
 /**
  * 界面音效，路径沿用 Java 资源包（`sounds/random/`）。
@@ -21,8 +22,8 @@ export const DIG_SOUNDS = `${SOUNDS}/dig`
  * - pop：拾取物品（暂未接入）
  */
 export const UI_SOUNDS = {
-    click: `${SOUNDS}/random/click.ogg`,
-    pop: `${SOUNDS}/random/pop.ogg`,
+    click: `${RANDOM_SOUNDS}/click.ogg`,
+    pop: `${RANDOM_SOUNDS}/pop.ogg`,
 } as const
 
 /**

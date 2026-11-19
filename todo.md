@@ -28,7 +28,7 @@
 - [x] 物理改为原版口径：逻辑 20 tick/s，速度单位「格/tick」，重力 0.08、阻尼 0.98/0.91、地面摩擦 0.546、行走 0.1、飞行 0.05、跳跃 0.42（常数在 `src/config/physics.ts`，说明在 `mcpe_constants.md`）
 - [x] 疾跑按行走加速度的 2.5 倍（0.11.0 无疾跑，数值待手感验证）
 - [x] 飞行下降贴地：`moveAxis('y')` 下降碰到方块时不再整体退回上一帧位置，改为向下扫描并贴到方块顶面，解决悬空 `xx.31` 的问题
-- [x] 方块破坏音效：`assets/minecraft/sounds/dig/*.ogg`，音效组写在 `Block.sound`（stone/gravel/sand/grass/cloth/snow/wood），由 `GameScene` 在玩家破坏成功时播放
+- [x] 方块破坏音效：`assets/minecraft/sounds/dig/*.ogg`，破坏组写在 `Block.breakSound`（默认等于 `Block.sound`），由 `GameScene` 在方块变化时播放
 - [x] 矮草（`CrossBlock`）补「失去支撑自毁」：`onNeighborChanged` 自毁出声，`onPlace` 无支撑则按 `rollback` 撤销
 - [x] 世界高度扩展到 128：纵向按 16 分成 8 层 chunk，改动只重建所在层；空层不生成网格，卸载按世界中的区块遍历（空层也会被回收）
 - [ ] 地形高度仍限制在 2..14（本次只扩展可建造的竖直空间），需要更起伏的地形时再调 `TerrainGenerator`
@@ -45,11 +45,11 @@
 - [x] 材质层支持 `alphaTest`、半透明混合、双面渲染、染色；玻璃同种相邻自动合并面；缺贴图改用紫黑格兜底，不会卡在加载页
 - [x] 快捷栏在库存界面完成前先放 9 个常用方块占位
 - [ ] 暂不实现（需要贴面/自定义模型或额外系统）：铁轨、火把、梯子；台阶/楼梯/栅栏/门/玻璃板；水/岩浆；箱子/熔炉等交互方块；下界/末地方块
-- [ ] 玻璃没有独立音效组，暂用 `stone`
 
 ## 音效（待做）
 
-- [x] 放置音效：复用 `dig/*`（原版 `.place` 与 `.break` 同素材），随方块变化事件播放，沙子悬空也有声
+- [x] 玻璃音效按原版拆分：放置走 `Block.sound = stone`（`dig/stone1-4`，对应 `block.glass.place`），破坏走 `Block.breakSound = glass`（`random/glass1-3`，对应 `block.glass.break`）；音效组表改为「每组带目录 + 变体数」
+- [x] 放置音效：复用 `dig/*`（多数方块 `.place` 与 `.break` 同素材），随方块变化事件播放，沙子悬空也有声
 - [x] 音效改由 `World.onBlockChanged` 驱动：连锁反应（植物失去支撑、双格草另一半）也会出声，纯数据搬运标记 `silent`
 - [x] 距离衰减：音源用方块中心，听者取摄像机位置，16 格内线性衰减到 0
 - [x] 放置被 `onPlace` 撤销（无支撑的草）标记为 `rollback`，不再残留放置音

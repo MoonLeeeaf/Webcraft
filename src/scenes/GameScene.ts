@@ -198,7 +198,7 @@ export class GameScene extends Scene {
 
         if (oldId !== 0) {
             const oldBlock = registry.get(oldId)
-            if (oldBlock) this.sounds.playBlockBreak(oldBlock.sound, at)
+            if (oldBlock) this.sounds.playBlockBreak(oldBlock.breakSound, at)
         }
         if (newId !== 0 && cause === 'player-place') {
             const newBlock = registry.get(newId)
