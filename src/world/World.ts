@@ -14,6 +14,8 @@ export interface BlockChange {
 
 export class World {
     private chunks = new Map<string, Chunk>()
+    public changedBlocks: Record<string, number> = {}
+    public changesInChunk: Record<string, Record<string, number>> = {}
 
     // 【新增】记录所有被修改过、需要重建网格的区块 key
     public dirtyChunks = new Set<string>()
@@ -133,6 +135,12 @@ export class World {
             newId: id,
             cause: rolledBack ? 'rollback' : cause,
         })
+
+        this.changedBlocks[`${wx},${wy},${wz}`] = id
+        const cKey = this.key(cx, cy, cz)
+        if (!this.changesInChunk[cKey]) this.changesInChunk[cKey] = {}
+        this.changesInChunk[cKey][`${wx},${wy},${wz}`] = id
+
         return true
     }
 
@@ -173,5 +181,25 @@ export class World {
         if (ly === CHUNK_SIZE - 1 && cy < CHUNK_LAYERS - 1) this.dirtyChunks.add(this.key(cx, cy + 1, cz))
         if (lz === 0) this.dirtyChunks.add(this.key(cx, cy, cz - 1))
         if (lz === CHUNK_SIZE - 1) this.dirtyChunks.add(this.key(cx, cy, cz + 1))
+    }
+
+    // 【新增】：导出修改记录
+    public exportChangedBlocks(): Record<string, number> {
+        return this.changedBlocks
+    }
+
+    // 应用存档（仅记录到字典，由 ChunkManager 在生成区块时覆盖）
+    public applyChangedBlocks(changes: Record<string, number>) {
+        this.changedBlocks = { ...changes }
+        this.changesInChunk = {}
+        for (const [key, id] of Object.entries(changes)) {
+            const [x, y, z] = key.split(',').map(Number)
+            const cx = Math.floor(x / CHUNK_SIZE)
+            const cy = Math.floor(y / CHUNK_SIZE)
+            const cz = Math.floor(z / CHUNK_SIZE)
+            const cKey = this.key(cx, cy, cz)
+            if (!this.changesInChunk[cKey]) this.changesInChunk[cKey] = {}
+            this.changesInChunk[cKey][key] = id
+        }
     }
 }

@@ -8,6 +8,7 @@ import { ItemIconCache } from '@/ui/hud/ItemIconCache'
 import { gameEvents } from '@/core/EventBus'
 import { SoundManager } from '@/audio/SoundManager'
 import { SettingsStore } from '@/settings/SettingsStore'
+import type { WorldOptions } from '@/world/WorldOptions'
 import type { UiSoundName } from '@/config/assets'
 
 const container = document.getElementById('game')!
@@ -26,8 +27,8 @@ function showMainMenu() {
     scenes.replaceAll(new MainMenuScene(renderer, startGame))
 }
 
-function startGame() {
-    scenes.replaceAll(new GameScene(renderer, scenes, icons, hudRoot, sounds, showMainMenu))
+function startGame(options?: WorldOptions) {
+    scenes.replaceAll(new GameScene(renderer, scenes, icons, hudRoot, sounds, showMainMenu, options))
 }
 
 async function init() {

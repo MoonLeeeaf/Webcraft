@@ -42,6 +42,15 @@ export class ChunkManager {
         const chunk = this.world.getOrCreateChunk(cx, cy, cz)
 
         this.gen.fillChunk(chunk)
+        
+        // 应用存档差异
+        const changes = this.world.changesInChunk[`${cx},${cy},${cz}`]
+        if (changes) {
+            for (const [key, id] of Object.entries(changes)) {
+                const [x, y, z] = key.split(',').map(Number)
+                chunk.set(x - cx * CHUNK_SIZE, y - cy * CHUNK_SIZE, z - cz * CHUNK_SIZE, id)
+            }
+        }
 
         // 空气层不生成网格：世界很高，绝大多数纵向层是空的
         if (chunk.isEmpty) return
