@@ -7,6 +7,7 @@ import { HudRoot } from '@/ui/hud/HudRoot'
 import { ItemIconCache } from '@/ui/hud/ItemIconCache'
 import { gameEvents } from '@/core/EventBus'
 import { SoundManager } from '@/audio/SoundManager'
+import { SettingsStore } from '@/settings/SettingsStore'
 import type { UiSoundName } from '@/config/assets'
 
 const container = document.getElementById('game')!
@@ -16,6 +17,7 @@ const scenes = new SceneManager()
 const sounds = new SoundManager()
 
 gameEvents.on<{ name: UiSoundName }>('ui-sound', ({ name }) => sounds.playUi(name))
+gameEvents.on<number>('sound-volume', (volume) => sounds.setVolume(volume))
 
 let hudRoot: HudRoot
 let icons: ItemIconCache
@@ -34,7 +36,8 @@ async function init() {
     loadingText.textContent = 'Loading textures...'
     document.body.appendChild(loadingText)
 
-    await renderer.preloadMaterials()
+    await Promise.all([renderer.preloadMaterials(), SettingsStore.load()])
+    sounds.setVolume(SettingsStore.get('soundVolume'))
     loadingText.remove()
 
     // 应用级共享资源：只创建一次，生命周期与页面一致

@@ -8,14 +8,20 @@ export class MenuPageStack {
     private root: HTMLElement
     private pages: MenuPage[] = []
 
+    /** 这个页栈是否压在世界之上（暂停菜单）。选项页据此决定用泥土背景还是保留世界。 */
+    readonly inGame: boolean
+
     /**
      * @param options.backdrop 菜单背后的遮罩。
      *   - `dim`（默认）：半透明黑底，游戏中弹出的菜单用它压暗游戏画面；
      *   - `panorama`：透明，主菜单的全景天空盒需要直接露出来，
      *     并叠加原版顶部白、底部黑的渐变。
+     * @param options.inGame 是否在游戏中打开（暂停菜单）。原版无世界时选项页铺泥土背景，
+     *   有世界时则保留世界并压暗。
      */
-    constructor(options: { backdrop?: 'dim' | 'panorama' } = {}) {
+    constructor(options: { backdrop?: 'dim' | 'panorama'; inGame?: boolean } = {}) {
         const backdrop = options.backdrop ?? 'dim'
+        this.inGame = options.inGame ?? false
         this.root = document.createElement('div')
         this.root.className = backdrop === 'panorama'
             ? 'menu-container menu-container--panorama'

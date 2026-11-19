@@ -22,7 +22,7 @@ export class PauseScene extends Scene {
     onEnter() {
         document.exitPointerLock()
 
-        this.stack = new MenuPageStack()
+        this.stack = new MenuPageStack({ inGame: true })
         this.stack.push(new GameMenuPage(
             this.stack,
             () => this.resume(),

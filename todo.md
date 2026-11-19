@@ -62,14 +62,22 @@
 - [ ] 旧版爆炸素材只有一个变体（`explode1`），Java 有 4 个；以后补全或随机变调
 - [ ] 音效左右声像（目前只做了距离衰减，未接 `PannerNode`）
 - [ ] 其余音效：脚步声（`sounds/step/` 有独立素材）、落入水中等
-- [ ] 设置页音量滑条：`SoundManager.setVolume` 已就位，缺 UI 与持久化
+- [x] 设置页音量滑条：`SoundManager.setVolume` 已就位，接入滑条并持久化到设置库
+
+## 设置与 GUI 控件（进行中）
+
+- [x] 设置统一存 IndexedDB：数据库 `Webcraft_settings`、仓库 `settings`，一个键一条记录，启动时读入内存（`src/settings/SettingsStore.ts`）
+- [x] 通用滑条 `src/ui/widgets/Slider.ts`：滑轨取 `widgets.png` y=46、滑块取 y=66 左右各 4px，支持 `unitSize` 与自定义宽高，拖动与方向键调节
+- [x] 通用输入框 `src/ui/widgets/TextField.ts`：按 `GuiTextField` 纯色矩形还原（外框 `#A0A0A0`、内部黑、文本 `#E0E0E0`、反色选中），支持 `unitSize` 与自定义宽高（尚未接入页面）
+- [x] 选项页背景：无世界时平铺 `options_background.png`（16×16，32 GUI 像素一格，75% 黑遮罩）；游戏中保留世界并压暗
+- [ ] 输入框落点：世界创建页的世界名/种子，或触屏设置页
 
 ## 触屏交互（待做）
 
 - [x] 触摸设备切换物品栏物品：点按或按住横向拖动 hotbar 格子切换选中槽位；快捷栏层级高于视角层，不会误触挖/放
 - [x] 触屏挖掘手感：短按放置；手指停住 250ms 即破坏（不必抬手），拖动视角后停下来也会开挖，继续拖动再停住则挖下一块；拖动按「离起点距离 > 15px」判定，慢速拖动不会误判成点按；补 `touchcancel` 与暂停时的手势清理
 - [ ] 背包界面：需要 gui 素材，待提供精灵图左上角/右下角像素坐标后再接入
-- [ ] 触屏设置项「安全区大小」：用拖拽块调整 HUD 边距，需要拖拽块 gui 素材与坐标（当前 `TouchControls` 的边距是写死的 `20*scale` / `12*scale`），调整结果需要持久化
+- [ ] 触屏设置项「安全区大小」：用滑条调整 HUD 边距（当前 `TouchControls` 的边距是写死的 `20*scale` / `12*scale`），调整结果走设置库持久化
 
 ## 主菜单全景（进行中）
 

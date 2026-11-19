@@ -8,6 +8,10 @@ export class ControlsPage extends MenuPage {
     }
 
     public build() {
+        if (!this.stack.inGame) {
+            this.element.classList.add('menu-screen--options')
+        }
+
         this.element.appendChild(createTitle('Controls'))
 
         this.element.appendChild(createButton('Done', () => {

@@ -77,6 +77,20 @@
             justify-content: center;
         }
 
+        /*
+         * 无世界时的选项页背景（GuiScreen.drawBackground）：
+         * options_background.png 是 16×16，原版按 32 GUI 像素一格平铺，
+         * 并乘 64/255 的亮度；这里用 75% 黑遮罩等效，unit=2 时一格 64px。
+         */
+        .menu-screen--options {
+            background-color: #000;
+            background-image:
+                linear-gradient(rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.75)),
+                url('/minecraft/textures/gui/options_background.png');
+            background-size: 100% 100%, 64px 64px;
+            image-rendering: pixelated;
+        }
+
         .menu-title {
             font-size: 32px;
             color: white;
@@ -110,6 +124,82 @@
         .mc-button:active {
             background-position: 0px -92px;
             /* 按下 */
+        }
+
+        /* === Java 1.12.2 风格控件 === */
+        .gui-slider {
+            position: relative;
+            flex: 0 0 auto;
+            cursor: pointer;
+            touch-action: none;
+            user-select: none;
+            image-rendering: pixelated;
+        }
+
+        .gui-slider__part {
+            position: absolute;
+            top: 0;
+            background-repeat: no-repeat;
+            image-rendering: pixelated;
+        }
+
+        .gui-slider__knob {
+            position: absolute;
+            top: 0;
+            pointer-events: none;
+        }
+
+        .gui-slider__label {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: #e0e0e0;
+            white-space: nowrap;
+            pointer-events: none;
+        }
+
+        .gui-slider:hover .gui-slider__label {
+            color: #ffffe0;
+        }
+
+        .gui-slider:focus {
+            outline: none;
+        }
+
+        .gui-slider:focus-visible {
+            outline: 2px solid #fff;
+            outline-offset: 2px;
+        }
+
+        /* 输入框：外框 1 GUI 像素灰边，内部纯黑；文字与光标颜色同原版 */
+        .gui-text-field {
+            position: relative;
+            flex: 0 0 auto;
+            margin: var(--gui-border, 2px);
+            background: #000;
+            box-shadow: 0 0 0 var(--gui-border, 2px) #a0a0a0;
+        }
+
+        .gui-text-field__input {
+            display: block;
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            border: 0;
+            outline: none;
+            background: transparent;
+            color: #e0e0e0;
+            font-family: inherit;
+            caret-color: #d0d0d0;
+        }
+
+        .gui-text-field__input::selection {
+            background: #fff;
+            color: #0000ff;
+            text-shadow: none;
         }
     </style>
 </head>

@@ -36,6 +36,8 @@ export interface GameEventMap {
     'pause-game': void
     /** 界面音效请求：由 UI 层发出，main.ts 转给 SoundManager */
     'ui-sound': { name: UiSoundName }
+    /** 主音量变化（0..1）：设置页发出，main.ts 应用到 SoundManager */
+    'sound-volume': number
     /** 玩家落地：distance 为腾空后累计下落高度（格） */
     'player-land': { distance: number }
     // 以后可以在这里继续加：
