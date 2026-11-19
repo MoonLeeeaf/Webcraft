@@ -8,9 +8,18 @@ export class MenuPageStack {
     private root: HTMLElement
     private pages: MenuPage[] = []
 
-    constructor() {
+    /**
+     * @param options.backdrop 菜单背后的遮罩。
+     *   - `dim`（默认）：半透明黑底，游戏中弹出的菜单用它压暗游戏画面；
+     *   - `panorama`：透明，主菜单的全景天空盒需要直接露出来，
+     *     并叠加原版顶部白、底部黑的渐变。
+     */
+    constructor(options: { backdrop?: 'dim' | 'panorama' } = {}) {
+        const backdrop = options.backdrop ?? 'dim'
         this.root = document.createElement('div')
-        this.root.className = 'menu-container'
+        this.root.className = backdrop === 'panorama'
+            ? 'menu-container menu-container--panorama'
+            : 'menu-container'
         this.root.style.display = 'none'
         document.body.appendChild(this.root)
     }

@@ -200,6 +200,12 @@ export class Renderer {
         this.renderer.render(this.scene, this.camera)
     }
 
+    /** 画布当前宽高比，供不带自己 resize 监听的小场景使用 */
+    get aspect(): number {
+        const el = this.renderer.domElement
+        return el.clientWidth / Math.max(1, el.clientHeight)
+    }
+
     private onResize = () => {
         const el = this.renderer.domElement.parentElement!
         this.camera.aspect = el.clientWidth / el.clientHeight

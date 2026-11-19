@@ -1,13 +1,15 @@
 import { Scene } from '@/core/scene/Scene'
 import { Renderer } from '@/render/Renderer'
+import { PanoramaBackground } from '@/render/PanoramaBackground'
 import { MenuPageStack } from '@/ui/menu/MenuPageStack'
 import { MainMenuPage } from '@/ui/menu/pages/MainMenuPage'
 
 /**
- * 主菜单场景。只拥有菜单页栈与一张空场景的渲染，不接触世界状态。
+ * 主菜单场景。拥有旋转全景天空盒与菜单页栈，不接触世界状态。
  */
 export class MainMenuScene extends Scene {
     private stack!: MenuPageStack
+    private panorama!: PanoramaBackground
 
     constructor(
         private renderer: Renderer,
@@ -17,15 +19,17 @@ export class MainMenuScene extends Scene {
     }
 
     onEnter() {
-        this.stack = new MenuPageStack()
+        this.panorama = new PanoramaBackground()
+        this.stack = new MenuPageStack({ backdrop: 'panorama' })
         this.stack.push(new MainMenuPage(this.stack, this.onStartGame))
     }
 
     onExit() {
         this.stack?.destroy()
+        this.panorama?.dispose()
     }
 
-    render() {
-        this.renderer.render()
+    render(_alpha: number, frameDt: number) {
+        this.panorama.render(this.renderer, frameDt)
     }
 }
