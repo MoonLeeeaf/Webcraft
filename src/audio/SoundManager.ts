@@ -117,7 +117,8 @@ export class SoundManager {
         const source = ctx.createBufferSource()
         source.buffer = list[this.pickVariant(group, list.length)]
         // 轻微随机音高/音量，避免连续操作同一方块时听起来像机关枪
-        source.playbackRate.value = 0.9 + Math.random() * 0.2
+        // 不需要其实
+        // source.playbackRate.value = 0.9 + Math.random() * 0.2
 
         const gain = ctx.createGain()
         gain.gain.value = distanceGain * (0.85 + Math.random() * 0.15)
