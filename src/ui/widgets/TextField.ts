@@ -20,6 +20,8 @@ export interface TextFieldOptions {
     value?: string
     /** 最大字符数，默认 32（同 GuiTextField） */
     maxLength?: number
+    /** 空值时显示的提示文字 */
+    placeholder?: string
     onChange?: (value: string) => void
     onSubmit?: (value: string) => void
 }
@@ -49,6 +51,7 @@ export class TextField {
         this.input.maxLength = options.maxLength ?? 32
         this.input.spellcheck = false
         this.input.autocomplete = 'off'
+        if (options.placeholder) this.input.placeholder = options.placeholder
         this.input.style.fontSize = `${8.5 * unitSize}px`
         this.input.style.lineHeight = `${height * unitSize}px`
         this.input.style.paddingLeft = `${4 * unitSize}px`

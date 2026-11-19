@@ -12,6 +12,14 @@ export function createButton(text: string, onClick: () => void): HTMLButtonEleme
     return btn
 }
 
+/** 输入框上方的标签，宽度与 400px 的按钮/输入框对齐。 */
+export function createLabel(text: string): HTMLDivElement {
+    const label = document.createElement('div')
+    label.className = 'menu-field-label'
+    label.textContent = text
+    return label
+}
+
 export function createTitle(text: string, fontSize = '32px', marginBottom = '40px'): HTMLDivElement {
     const title = document.createElement('div')
     title.className = 'menu-title'

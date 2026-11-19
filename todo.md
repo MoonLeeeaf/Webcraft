@@ -68,9 +68,12 @@
 
 - [x] 设置统一存 IndexedDB：数据库 `Webcraft_settings`、仓库 `settings`，一个键一条记录，启动时读入内存（`src/settings/SettingsStore.ts`）
 - [x] 通用滑条 `src/ui/widgets/Slider.ts`：滑轨取 `widgets.png` y=46、滑块取 y=66 左右各 4px，支持 `unitSize` 与自定义宽高，拖动与方向键调节
-- [x] 通用输入框 `src/ui/widgets/TextField.ts`：按 `GuiTextField` 纯色矩形还原（外框 `#A0A0A0`、内部黑、文本 `#E0E0E0`、反色选中），支持 `unitSize` 与自定义宽高（尚未接入页面）
+- [x] 通用输入框 `src/ui/widgets/TextField.ts`：按 `GuiTextField` 纯色矩形还原（外框 `#A0A0A0`、内部黑、文本 `#E0E0E0`、反色选中），支持 `unitSize`、自定义宽高与 placeholder
+- [x] 创建世界页：世界名 + 种子两个输入框，空白种子随机、纯数字直取、其他文字按 Java `String.hashCode()` 换算，种子传给 `GameScene` 生成地形
+- [x] 世界选择页：单人游戏先进选择页，暂时用固定世界按钮代替存档列表；列表为空时直接跳到创建页
 - [x] 选项页背景：无世界时平铺 `options_background.png`（16×16，32 GUI 像素一格，75% 黑遮罩）；游戏中保留世界并压暗
-- [ ] 输入框落点：世界创建页的世界名/种子，或触屏设置页
+- [ ] 世界名尚未写入存档（`SaveData` 仍只有种子）；多世界列表、删除/重命名待存档系统支持多槽位
+- [ ] 输入框还可以用在触屏设置页（如安全区数值）
 
 ## 触屏交互（待做）
 
