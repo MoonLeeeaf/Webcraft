@@ -248,9 +248,10 @@ export class GameScene extends Scene {
         if (type === 'break') {
             this.world.setBlock(hit.x, hit.y, hit.z, AIR, 'player-break')
         } else {
-            const px = hit.x + hit.nx
-            const py = hit.y + hit.ny
-            const pz = hit.z + hit.nz
+            const normal = hit.faceNormal()
+            const px = hit.x + normal.x
+            const py = hit.y + normal.y
+            const pz = hit.z + normal.z
             if (!this.intersectsPlayer(px, py, pz)) {
                 this.world.setBlock(px, py, pz, this.hud.getSelectedBlock(), 'player-place')
             }

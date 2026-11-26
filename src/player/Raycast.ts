@@ -1,70 +1,99 @@
 import { World } from '@/world/World'
+import { registry } from '@/world/BlockRegistry'
+import { HitResult, Vec3 } from '@/world/phys'
 
-export interface RaycastResult {
-    x: number
-    y: number
-    z: number
-    nx: number
-    ny: number
-    nz: number
-}
-
+/**
+ * 射线拾取（对应 MCPE 的 `Level::clip` / `Tile::clip`）。
+ *
+ * 沿射线逐格扫描，对每个方块的选取箱调用 `AABB.clip`，取最近命中，
+ * 返回带方块坐标、命中面和命中点的 `HitResult`；未命中返回 null。
+ *
+ * `direction` 不要求是单位向量，`maxDistance` 始终按格计算。
+ */
 export function raycast(
     world: World,
     origin: { x: number; y: number; z: number },
-    dir: { x: number; y: number; z: number },
-    maxDist = 6
-): RaycastResult | null {
-    let ix = Math.floor(origin.x)
-    let iy = Math.floor(origin.y)
-    let iz = Math.floor(origin.z)
+    direction: { x: number; y: number; z: number },
+    maxDistance = 6,
+): HitResult | null {
+    const length = Math.hypot(direction.x, direction.y, direction.z)
+    if (length < 1e-8) return null
 
-    const stepX = Math.sign(dir.x)
-    const stepY = Math.sign(dir.y)
-    const stepZ = Math.sign(dir.z)
+    const dx = direction.x / length
+    const dy = direction.y / length
+    const dz = direction.z / length
 
-    const tDeltaX = stepX !== 0 ? Math.abs(1 / dir.x) : Infinity
-    const tDeltaY = stepY !== 0 ? Math.abs(1 / dir.y) : Infinity
-    const tDeltaZ = stepZ !== 0 ? Math.abs(1 / dir.z) : Infinity
+    const from = new Vec3(origin.x, origin.y, origin.z)
+    const to = new Vec3(
+        from.x + dx * maxDistance,
+        from.y + dy * maxDistance,
+        from.z + dz * maxDistance,
+    )
 
-    let tMaxX = stepX > 0 ? (ix + 1 - origin.x) * tDeltaX : (origin.x - ix) * tDeltaX
-    let tMaxY = stepY > 0 ? (iy + 1 - origin.y) * tDeltaY : (origin.y - iy) * tDeltaY
-    let tMaxZ = stepZ > 0 ? (iz + 1 - origin.z) * tDeltaZ : (origin.z - iz) * tDeltaZ
+    // DDA 体素遍历：只让 AABB.clip 处理真正被射线经过的格子
+    let ix = Math.floor(from.x)
+    let iy = Math.floor(from.y)
+    let iz = Math.floor(from.z)
 
-    let nx = 0, ny = 0, nz = 0
+    const stepX = dx > 0 ? 1 : dx < 0 ? -1 : 0
+    const stepY = dy > 0 ? 1 : dy < 0 ? -1 : 0
+    const stepZ = dz > 0 ? 1 : dz < 0 ? -1 : 0
+
+    const tDeltaX = stepX !== 0 ? Math.abs(1 / dx) : Infinity
+    const tDeltaY = stepY !== 0 ? Math.abs(1 / dy) : Infinity
+    const tDeltaZ = stepZ !== 0 ? Math.abs(1 / dz) : Infinity
+
+    let tMaxX = stepX > 0 ? (ix + 1 - from.x) / dx
+        : stepX < 0 ? (from.x - ix) / -dx : Infinity
+    let tMaxY = stepY > 0 ? (iy + 1 - from.y) / dy
+        : stepY < 0 ? (from.y - iy) / -dy : Infinity
+    let tMaxZ = stepZ > 0 ? (iz + 1 - from.z) / dz
+        : stepZ < 0 ? (from.z - iz) / -dz : Infinity
+
+    let best: HitResult | null = null
+    let bestDistSqr = Infinity
     let t = 0
 
-    while (t <= maxDist) {
-        // 假设非 0 即为实心方块
-        if (world.getBlock(ix, iy, iz) !== 0) {
-            return { x: ix, y: iy, z: iz, nx, ny, nz }
+    while (t <= maxDistance) {
+        const id = world.getBlock(ix, iy, iz)
+        // id 0 是空气；其余方块都走选取箱（花草等无碰撞方块回退整格）
+        if (id !== 0) {
+            const block = registry.get(id)
+            for (const box of block?.getSelectionBoxes(ix, iy, iz) ?? []) {
+                const hit = box.clip(from, to)
+                if (!hit.isHit()) continue
+
+                const distSqr = from.distanceToSqr(hit.pos)
+                if (distSqr < bestDistSqr) {
+                    bestDistSqr = distSqr
+                    best = new HitResult(ix, iy, iz, hit.f, hit.pos)
+                }
+            }
         }
+
+        // 已经命中的格子比当前格入口更近时，后面的格子不可能再更近
+        if (best && bestDistSqr <= t * t) break
 
         if (tMaxX < tMaxY) {
             if (tMaxX < tMaxZ) {
                 ix += stepX
                 t = tMaxX
                 tMaxX += tDeltaX
-                nx = -stepX; ny = 0; nz = 0
             } else {
                 iz += stepZ
                 t = tMaxZ
                 tMaxZ += tDeltaZ
-                nx = 0; ny = 0; nz = -stepZ
             }
+        } else if (tMaxY < tMaxZ) {
+            iy += stepY
+            t = tMaxY
+            tMaxY += tDeltaY
         } else {
-            if (tMaxY < tMaxZ) {
-                iy += stepY
-                t = tMaxY
-                tMaxY += tDeltaY
-                nx = 0; ny = -stepY; nz = 0
-            } else {
-                iz += stepZ
-                t = tMaxZ
-                tMaxZ += tDeltaZ
-                nx = 0; ny = 0; nz = -stepZ
-            }
+            iz += stepZ
+            t = tMaxZ
+            tMaxZ += tDeltaZ
         }
     }
-    return null
+
+    return best
 }

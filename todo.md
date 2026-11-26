@@ -17,6 +17,16 @@
 - [x] 消除 `main.ts` 与 `MenuManager` 中重复的 `pointerlockchange` 监听
 - [x] 删除 `index.html` 中无用的 `<div id="hotbar">`
 
+## 物理 / 碰撞（进行中）
+
+- [x] 移植 MCPE 0.11.1 `world/phys`：`Vec3` / `Vec2` / `AABB` / `HitResult` → `src/world/phys/`
+- [x] 玩家 / 实体逐轴碰撞改用 `AABB.clipXCollide` / `clipYCollide` / `clipZCollide`（顺序 Y → X → Z，整段位移一次扫掠，移除 0.45 格子步）
+- [x] `World.getCollisionBoxes`：按 `solid` 生成整格碰撞箱，范围外扩一格（原版 `getCollidingBoundingBoxes` 口径）
+- [x] 非整格碰撞箱支持：`BlockOptions.collisionBoxes`（局部坐标、可多个）+ `Block.getCollisionBoxes`（可重写为动态形状），`World` 统一收集
+- [x] 射线拾取改用 `AABB.clip` + `HitResult`：DDA 定位候选方块，逐块用选取箱求最近命中
+- [x] 选取箱与碰撞箱分离：`BlockOptions.selectionBoxes` / `Block.getSelectionBoxes`，无碰撞的花草仍可选中
+- [ ] 用碰撞形状实现台阶 / 栅栏 / 雪层等方块（还需要对应贴图与模型）
+
 ## 待处理
 
 - [x] 删除废弃的 `src/world/mesher/naive.ts`（使用旧 API 且无引用，曾阻塞 `tsc`）

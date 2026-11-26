@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { World } from '@/world/World'
-import { registry } from '@/world/BlockRegistry'
+import { AABB, moveAABB, type MoveResult } from '@/world/phys'
 
 export abstract class Entity {
     position = new THREE.Vector3()
@@ -8,6 +8,11 @@ export abstract class Entity {
 
     width = 1.0
     height = 1.0
+
+    /** 本 tick 的碰撞箱（position 为脚底中心） */
+    private bb = new AABB()
+
+    onGround = false
 
     // 实体的渲染网格
     mesh!: THREE.Object3D
@@ -20,26 +25,42 @@ export abstract class Entity {
 
     abstract update(dt: number): void
 
-    // 实体的 AABB 碰撞（复用玩家的逻辑，但简写）
-    protected checkCollision(px: number, py: number, pz: number): boolean {
+    getBoundingBox(): AABB {
         const halfW = this.width / 2
-        // 加上 0.001 的内缩，防止右边界或者上边界刚好蹭到相邻方块
-        const minX = Math.floor(px - halfW + 0.001)
-        const maxX = Math.floor(px + halfW - 0.001)
-        const minY = Math.floor(py + 0.001)
-        const maxY = Math.floor(py + this.height - 0.001)
-        const minZ = Math.floor(pz - halfW + 0.001)
-        const maxZ = Math.floor(pz + halfW - 0.001)
+        return new AABB(
+            this.position.x - halfW,
+            this.position.y,
+            this.position.z - halfW,
+            this.position.x + halfW,
+            this.position.y + this.height,
+            this.position.z + halfW,
+        )
+    }
 
-        for (let x = minX; x <= maxX; x++) {
-            for (let y = minY; y <= maxY; y++) {
-                for (let z = minZ; z <= maxZ; z++) {
-                    if (registry.isSolid(this.world.getBlock(x, y, z))) {
-                        return true
-                    }
-                }
-            }
-        }
-        return false
+    /**
+     * 逐轴扫掠移动并处理方块碰撞，原地更新 position / onGround。
+     * 不主动清零 velocity，交给调用方按命中轴处理。
+     */
+    protected move(dx: number, dy: number, dz: number): MoveResult {
+        const halfW = this.width / 2
+        this.bb.set(
+            this.position.x - halfW,
+            this.position.y,
+            this.position.z - halfW,
+            this.position.x + halfW,
+            this.position.y + this.height,
+            this.position.z + halfW,
+        )
+
+        const moved = moveAABB(this.world, this.bb, dx, dy, dz)
+        this.onGround = moved.onGround
+
+        // 碰撞箱同步回「脚底中心」位置
+        this.position.set(
+            (this.bb.x0 + this.bb.x1) / 2,
+            this.bb.y0,
+            (this.bb.z0 + this.bb.z1) / 2,
+        )
+        return moved
     }
 }

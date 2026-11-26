@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { World } from '@/world/World'
-import { registry } from '@/world/BlockRegistry'
 import { gameEvents } from '@/core/EventBus'
+import { AABB, moveAABB } from '@/world/phys'
 import {
     GRAVITY, VERTICAL_DRAG, AIR_DRAG, GROUND_DRAG,
     WALK_ACCEL, SPRINT_ACCEL, FLY_ACCEL, FLY_DRAG, FLY_IDLE_DRAG,
@@ -19,6 +19,9 @@ export class Player {
     width = PLAYER_WIDTH
     height = PLAYER_HEIGHT
     eyeHeight = EYE_HEIGHT
+
+    /** 本 tick 的玩家碰撞箱（脚底中心为 position） */
+    private bb = new AABB()
 
     yaw = 0
     pitch = 0
@@ -214,12 +217,10 @@ export class Player {
             if (this.velocity.y < -MAX_FALL_SPEED) this.velocity.y = -MAX_FALL_SPEED
         }
 
-        // 3. 位移（阻尼在移动之后才乘）
+        // 3. 位移（阻尼在移动之后才乘），按原版顺序 Y → X → Z 做扫掠碰撞
         this.onGround = false
         const yBefore = this.position.y
-        this.moveAxis('x', this.velocity.x)
-        this.moveAxis('z', this.velocity.z)
-        this.moveY(this.velocity.y)
+        this.moveWithCollision()
 
         // 4. 阻尼
         const drag = flying
@@ -256,105 +257,38 @@ export class Player {
     }
 
     /**
-     * 单 tick 最多能掉 3.92 格，一个 1 格厚的方块会被直接跨过去，
-     * 所以按 0.45 格拆成子步再逐段检测碰撞。
+     * 逐轴扫掠碰撞（与原版 `LocalPlayer::moveWithCollision` 一致）：
+     * 整段位移一次纳入 AABB 查询，不再拆 0.45 格子步，也不会跨过 1 格厚的方块。
      */
-    private moveY(amount: number) {
-        if (amount === 0) return
-
-        const steps = Math.max(1, Math.ceil(Math.abs(amount) / 0.45))
-        const step = amount / steps
-
-        for (let i = 0; i < steps; i++) {
-            this.moveAxis('y', step)
-            // 落地或撞头时速度被清零，剩下的子步不用走了
-            if (this.velocity.y === 0) return
-        }
-    }
-
-    private getCollidingBlocks(): Set<string> {
-        const set = new Set<string>()
+    private moveWithCollision() {
         const halfW = this.width / 2
-        const minX = Math.floor(this.position.x - halfW)
-        const maxX = Math.floor(this.position.x + halfW)
-        const minY = Math.floor(this.position.y)
-        const maxY = Math.floor(this.position.y + this.height)
-        const minZ = Math.floor(this.position.z - halfW)
-        const maxZ = Math.floor(this.position.z + halfW)
+        this.bb.set(
+            this.position.x - halfW,
+            this.position.y,
+            this.position.z - halfW,
+            this.position.x + halfW,
+            this.position.y + this.height,
+            this.position.z + halfW,
+        )
 
-        for (let x = minX; x <= maxX; x++) {
-            for (let y = minY; y <= maxY; y++) {
-                for (let z = minZ; z <= maxZ; z++) {
-                    if (registry.isSolid(this.world.getBlock(x, y, z))) {
-                        set.add(`${x},${y},${z}`)
-                    }
-                }
-            }
-        }
-        return set
-    }
+        const moved = moveAABB(
+            this.world,
+            this.bb,
+            this.velocity.x,
+            this.velocity.y,
+            this.velocity.z,
+        )
 
-    private moveAxis(axis: 'x' | 'y' | 'z', amount: number) {
-        if (amount === 0) return
+        if (moved.blockedX) this.velocity.x = 0
+        if (moved.blockedY) this.velocity.y = 0
+        if (moved.blockedZ) this.velocity.z = 0
+        this.onGround = moved.onGround
 
-        const oldPos = this.position[axis]
-        const oldBlocks = this.getCollidingBlocks()
-
-        this.position[axis] += amount
-        const newBlocks = this.getCollidingBlocks()
-
-        let hitNewBlock = false
-        for (const b of newBlocks) {
-            if (!oldBlocks.has(b)) {
-                hitNewBlock = true
-                break
-            }
-        }
-
-        if (axis === 'y') {
-            if (amount < 0 && (hitNewBlock || newBlocks.size > 0)) {
-                // 下降时不要整体退回上一帧的位置（大步长会悬空一格），
-                // 改为向下扫描并贴到最高的实心方块顶面上
-                this.position.y = this.findLandingY(oldPos, this.position.y)
-                this.velocity.y = 0
-                if (!this.isFlying) {
-                    this.onGround = true
-                }
-            } else if (hitNewBlock) {
-                // 上升撞到天花板：退回原位置
-                this.position.y = oldPos
-                this.velocity.y = 0
-            }
-        } else {
-            if (hitNewBlock) {
-                this.position[axis] = oldPos
-                this.velocity[axis] = 0
-            }
-        }
-    }
-
-    /**
-     * 从 fromY 往下找到 toY 为止，返回第一个与玩家水平范围重叠的实心方块的顶面高度。
-     * 子步保证 toY 不会离方块太远，所以扫描范围很小。
-     */
-    private findLandingY(fromY: number, toY: number): number {
-        const halfW = this.width / 2
-        const minX = Math.floor(this.position.x - halfW)
-        const maxX = Math.floor(this.position.x + halfW)
-        const minZ = Math.floor(this.position.z - halfW)
-        const maxZ = Math.floor(this.position.z + halfW)
-        const startY = Math.floor(fromY - 1e-6)
-        const endY = Math.max(0, Math.min(startY, Math.floor(toY)))
-
-        for (let y = startY; y >= endY; y--) {
-            for (let x = minX; x <= maxX; x++) {
-                for (let z = minZ; z <= maxZ; z++) {
-                    if (registry.isSolid(this.world.getBlock(x, y, z))) {
-                        return y + 1
-                    }
-                }
-            }
-        }
-        return fromY
+        // 碰撞箱同步回「脚底中心」位置
+        this.position.set(
+            (this.bb.x0 + this.bb.x1) / 2,
+            this.bb.y0,
+            (this.bb.z0 + this.bb.z1) / 2,
+        )
     }
 }

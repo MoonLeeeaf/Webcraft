@@ -1,5 +1,6 @@
 import { CHUNK_LAYERS, CHUNK_SIZE, WORLD_HEIGHT } from '@/config/constants'
 import { Chunk } from '@/world/Chunk'
+import { AABB } from '@/world/phys'
 import { registry } from './BlockRegistry'
 import type { BlockChangeCause } from './blocks/Block'
 
@@ -75,6 +76,35 @@ export class World {
         const c = this.chunks.get(this.key(cx, cy, cz))
         if (!c) return 0
         return c.get(wx - cx * CHUNK_SIZE, wy - cy * CHUNK_SIZE, wz - cz * CHUNK_SIZE)
+    }
+
+    /**
+     * 收集与 `box` 重叠的方块碰撞箱。
+     * 和原版 `getCollidingBoundingBoxes` 一样，坐标范围外扩一格，
+     * 保证刚好贴在边界的方块也会被算进来。
+     * 整格 / 非整格由 `Block.getCollisionBoxes` 决定。
+     */
+    getCollisionBoxes(box: AABB): AABB[] {
+        const boxes: AABB[] = []
+        const minX = Math.floor(box.x0) - 1
+        const maxX = Math.floor(box.x1) + 1
+        const minY = Math.max(0, Math.floor(box.y0) - 1)
+        const maxY = Math.min(WORLD_HEIGHT - 1, Math.floor(box.y1) + 1)
+        const minZ = Math.floor(box.z0) - 1
+        const maxZ = Math.floor(box.z1) + 1
+        if (maxY < minY) return boxes
+
+        for (let y = minY; y <= maxY; y++) {
+            for (let z = minZ; z <= maxZ; z++) {
+                for (let x = minX; x <= maxX; x++) {
+                    const block = registry.get(this.getBlock(x, y, z))
+                    if (!block) continue
+                    const blockBoxes = block.getCollisionBoxes(x, y, z)
+                    for (const blockBox of blockBoxes) boxes.push(blockBox)
+                }
+            }
+        }
+        return boxes
     }
 
     setBlock(wx: number, wy: number, wz: number, id: number, cause: BlockChangeCause = 'auto'): boolean {

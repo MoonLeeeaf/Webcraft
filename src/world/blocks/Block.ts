@@ -1,13 +1,46 @@
 import { MaterialDesc } from './MaterialDesc'
 import type { DigSoundGroup } from '@/audio/SoundGroup'
+import { AABB } from '@/world/phys'
 
 export type FaceType = 'top' | 'bottom' | 'side'
 export type RenderType = 'CUBE' | 'CROSS' | 'CUSTOM'
+
+/**
+ * 方块内局部坐标的碰撞箱（0..1，y 从方块底部算起）。
+ * 例如下半砖：{ x0:0, y0:0, z0:0, x1:1, y1:0.5, z1:1 }。
+ */
+export interface BlockBox {
+    x0: number
+    y0: number
+    z0: number
+    x1: number
+    y1: number
+    z1: number
+}
+
+function localToWorld(boxes: readonly BlockBox[], x: number, y: number, z: number): AABB[] {
+    return boxes.map(box => new AABB(
+        x + box.x0, y + box.y0, z + box.z0,
+        x + box.x1, y + box.y1, z + box.z1,
+    ))
+}
 
 export interface BlockOptions {
     name: string
     opaque?: boolean
     solid?: boolean
+    /**
+     * 非整格碰撞箱（局部坐标）。
+     * 不填时按 `solid` 决定：实心方块 = 整格，非实心方块 = 无碰撞。
+     * 填空数组表示「实心但不可碰撞」（例如以后可穿过的特殊方块）。
+     */
+    collisionBoxes?: readonly BlockBox[]
+    /**
+     * 射线拾取用的选取箱（局部坐标）。
+     * 不填时优先复用 collisionBoxes；没有碰撞箱的方块（花草等）回退成整格，
+     * 保证仍可被准星选中。
+     */
+    selectionBoxes?: readonly BlockBox[]
     /** 放置音效组（以后的敲击/脚步声也用它），默认 stone */
     sound?: DigSoundGroup
     /**
@@ -51,6 +84,10 @@ export abstract class Block {
     breakSound: DigSoundGroup
     /** 硬度：< 0 不可破坏，0 瞬间破坏，> 0 供以后的生存挖掘计时使用 */
     hardness: number
+    /** 方块局部坐标碰撞箱；不填则按 solid 生成整格或无碰撞 */
+    protected readonly collisionBoxes?: readonly BlockBox[]
+    /** 方块局部坐标选取箱；不填则复用碰撞箱或回退整格 */
+    protected readonly selectionBoxes?: readonly BlockBox[]
 
     constructor(options: BlockOptions) {
         this.name = options.name
@@ -59,9 +96,38 @@ export abstract class Block {
         this.sound = options.sound ?? 'stone'
         this.breakSound = options.breakSound ?? this.sound
         this.hardness = options.hardness ?? 1
+        this.collisionBoxes = options.collisionBoxes
+        this.selectionBoxes = options.selectionBoxes
     }
 
     abstract getMaterial(face: FaceType): MaterialDesc
+
+    /**
+     * 返回方块在世界坐标中的碰撞箱。
+     * 需要随邻居变化形状的方块（栅栏、楼梯等）可以重写此方法。
+     */
+    getCollisionBoxes(x: number, y: number, z: number): AABB[] {
+        if (this.collisionBoxes !== undefined) {
+            return localToWorld(this.collisionBoxes, x, y, z)
+        }
+        if (!this.solid) return []
+        return [new AABB(x, y, z, x + 1, y + 1, z + 1)]
+    }
+
+    /**
+     * 返回射线拾取用的世界坐标选取箱。
+     * 没有配置选取箱时优先用碰撞箱；花草这类无碰撞方块回退为整格，
+     * 与旧的「非空气即可选中」行为保持一致。需要动态形状时可重写。
+     */
+    getSelectionBoxes(x: number, y: number, z: number): AABB[] {
+        if (this.selectionBoxes !== undefined) {
+            return localToWorld(this.selectionBoxes, x, y, z)
+        }
+        if (this.collisionBoxes !== undefined && this.collisionBoxes.length > 0) {
+            return localToWorld(this.collisionBoxes, x, y, z)
+        }
+        return [new AABB(x, y, z, x + 1, y + 1, z + 1)]
+    }
 
     // 【新增】：当这个方块被放置时触发
     onPlace(_world: BlockWorld, _x: number, _y: number, _z: number): void {}

@@ -47,35 +47,24 @@ export class FallingBlockEntity extends Entity {
         this.velocity.y -= 25 * dt
         if (this.velocity.y < -30) this.velocity.y = -30
 
-        // 2. 垂直移动（拆子步：20 tick/s 时下落可达 1.5 格/tick，直接加会穿过方块）
-        const dy = this.velocity.y * dt
-        const steps = Math.max(1, Math.ceil(Math.abs(dy) / 0.5))
-        const step = dy / steps
+        // 2. 垂向移动：AABB 扫掠一次覆盖整段位移，不会穿过 1 格厚的方块
+        const moved = this.move(0, this.velocity.y * dt, 0)
 
-        for (let i = 0; i < steps; i++) {
-            const oldY = this.position.y
-            this.position.y += step
+        if (moved.blockedY) {
+            // 碰到地面或方块，停在接触位置并标记死亡
+            this.velocity.set(0, 0, 0)
+            this.isDead = true
 
-            // 3. 碰撞检测
-            if (this.checkCollision(this.position.x, this.position.y, this.position.z)) {
-                // 碰到地面或方块，回退并标记死亡
-                this.position.y = oldY
-                this.velocity.set(0, 0, 0)
-                this.isDead = true
-
-                // 【修复】：变回方块时，取整即可（因为中心点是 x.5，Math.floor 刚好是 x）
-                const targetX = Math.floor(this.position.x)
-                const targetY = Math.floor(this.position.y + 0.1) // 稍微向上取一点防浮点误差
-                const targetZ = Math.floor(this.position.z)
-                this.onLanded(targetX, targetY, targetZ, this.blockId)
-                break
-            }
+            const targetX = Math.floor(this.position.x)
+            const targetY = Math.floor(this.position.y + 0.1) // 稍微向上取一点防浮点误差
+            const targetZ = Math.floor(this.position.z)
+            this.onLanded(targetX, targetY, targetZ, this.blockId)
         }
 
-        // 4. 同步渲染位置（因为 x、z 已经偏移了 0.5，这里不需要再额外加 0.5 了）
+        // 3. 同步渲染位置（x、z 已在 position 中居中，y 是脚底，网格中心偏上 0.5）
         this.mesh.position.set(
             this.position.x,
-            this.position.y + 0.5, // y 方向的中心依然偏 0.5
+            this.position.y + 0.5,
             this.position.z
         )
     }
