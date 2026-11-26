@@ -21,8 +21,8 @@ export const GROUND_DRAG = BLOCK_FRICTION * AIR_DRAG
 
 /** 行走加速度（每 tick 加到水平速度上的量） */
 export const WALK_ACCEL = 0.1
-/** 疾跑倍率：0.11.0 无疾跑，暂按 2.5 倍行走 */
-export const SPRINT_MULTIPLIER = 2.5
+/** 疾跑倍率：0.11.0 无疾跑，暂按 1.5 倍行走 */
+export const SPRINT_MULTIPLIER = 1.5
 export const SPRINT_ACCEL = WALK_ACCEL * SPRINT_MULTIPLIER
 /** 飞行水平加速度 */
 export const FLY_ACCEL = 0.05

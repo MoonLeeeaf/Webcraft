@@ -225,7 +225,7 @@ export class Player {
         // 4. 阻尼
         const drag = flying
             ? (moving ? FLY_DRAG : FLY_IDLE_DRAG)
-            : (wasOnGround ? GROUND_DRAG : AIR_DRAG)
+            : (wasOnGround ? GROUND_DRAG : GROUND_DRAG)
         this.velocity.x *= drag
         this.velocity.z *= drag
 
