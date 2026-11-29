@@ -6,6 +6,7 @@ export interface SaveData {
     playerPosition: { x: number, y: number, z: number }
     playerYaw: number
     playerPitch: number
+    hotbar?: (string | null)[]
     timestamp: number
 }
 

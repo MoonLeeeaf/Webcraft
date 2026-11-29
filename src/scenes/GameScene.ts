@@ -14,6 +14,7 @@ import { HudLayer } from '@/ui/hud/HudLayer'
 import { ItemIconCache } from '@/ui/hud/ItemIconCache'
 import { PauseScene } from './PauseScene'
 import { SaveManager, type SaveData, type WorldSession } from '@/save/SaveManager'
+import { InventoryScene } from './InventoryScene'
 import { gameEvents } from '@/core/EventBus'
 import { registry } from '@/world/BlockRegistry'
 import { SoundManager } from '@/audio/SoundManager'
@@ -22,7 +23,7 @@ import {
     COBBLESTONE, PLANKS_OAK, LOG_OAK, GLASS, WOOL_WHITE,
 } from '@/world/blocks'
 
-// 库存界面做好之前，先用 9 个常用方块占位
+// 新世界以及尚未保存快捷栏的旧世界的默认物品。
 const HOTBAR_SLOTS = [
     GRASS_BLOCK, DIRT, SAND, STONE, COBBLESTONE,
     PLANKS_OAK, LOG_OAK, GLASS, WOOL_WHITE,
@@ -76,7 +77,10 @@ export class GameScene extends Scene {
         this.player.yaw = saveData.playerYaw
         this.player.pitch = saveData.playerPitch
 
-        this.hud = new HudLayer(this.hudRoot, this.icons, this.player, HOTBAR_SLOTS)
+        const slots = saveData.hotbar?.length === 9
+            ? saveData.hotbar.map(key => key ? registry.getByName(key)?.id ?? AIR : AIR)
+            : HOTBAR_SLOTS
+        this.hud = new HudLayer(this.hudRoot, this.icons, this.player, slots)
 
         this.createHighlight()
         this.bindInput()
@@ -98,6 +102,7 @@ export class GameScene extends Scene {
             timestamp: Date.now()
         }
         // 先前失败的自动保存不能阻止最新快照（尤其是退出存档）重试。
+            hotbar: this.hud.hotbar.snapshot().map(id => id ? registry.get(id)?.key ?? null : null),
         const save = this.saveQueue.then(async () => {
             const chunks = this.world.captureChunks()
             await SaveManager.save(this.session.id, data, chunks)
@@ -141,6 +146,7 @@ export class GameScene extends Scene {
 
     onResume() {
         if (!this.isReady) return
+        this.player.setInputEnabled(false)
         this.paused = false
         this.chunkManager.paused = false
         this.hud.setInputEnabled(true)
@@ -148,6 +154,7 @@ export class GameScene extends Scene {
     }
 
     tick(dt: number) {
+        this.player.setInputEnabled(true)
         if (!this.isReady || this.paused) return
         this.tickCount++
 
@@ -265,6 +272,7 @@ export class GameScene extends Scene {
     }
 
     private scheduleSave() {
+                if (selected === AIR) return
         this.cancelScheduledSave()
         this.saveTimeout = window.setTimeout(() => {
             this.saveTimeout = null
@@ -316,6 +324,7 @@ export class GameScene extends Scene {
         gameEvents.on('pause-game', this.onPauseRequest)
     }
 
+        document.addEventListener('keydown', this.onInventoryKey)
     private unbindInput() {
         document.removeEventListener('contextmenu', this.onContextMenu)
         document.removeEventListener('mousedown', this.onMouseDown)
@@ -325,9 +334,11 @@ export class GameScene extends Scene {
         gameEvents.off('touch-place-block', this.onTouchPlace)
         gameEvents.off('spawn-falling-block', this.onSpawnFallingBlock)
         gameEvents.off('player-land', this.onPlayerLand)
+        gameEvents.on('open-inventory', this.openInventory)
         gameEvents.off('pause-game', this.onPauseRequest)
     }
 
+        document.removeEventListener('keydown', this.onInventoryKey)
     private onContextMenu = (e: MouseEvent) => {
         e.preventDefault()
     }
@@ -337,10 +348,22 @@ export class GameScene extends Scene {
         if (!document.pointerLockElement) return
 
         if (e.button === 0) this.handleAction('break')
+        gameEvents.off('open-inventory', this.openInventory)
         else if (e.button === 2) this.handleAction('place')
     }
 
     private onCanvasClick = () => {
+    }
+
+    private onInventoryKey = (event: KeyboardEvent) => {
+        if (event.code !== 'KeyE' || event.repeat || event.isComposing || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || this.paused) return
+        event.preventDefault()
+        this.openInventory()
+    }
+
+    private openInventory = () => {
+        if (!this.isReady || !this.active || this.paused) return
+        this.scenes.push(new InventoryScene(this.scenes, this.hud.hotbar, this.icons, () => this.scheduleSave()))
         if (!this.active || this.paused) return
         this.requestPointerLock()
     }

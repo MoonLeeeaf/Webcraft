@@ -321,6 +321,67 @@
             font-size: 17px;
             text-shadow: 2px 2px 0 #3f3f3f;
         }
+        .creative-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            display: grid;
+            place-items: center;
+            overflow: auto;
+            padding: 8px;
+            background: #0009;
+            user-select: none;
+        }
+
+        .creative-panel {
+            --slot: clamp(22px, 8vw, 36px);
+            display: grid;
+            gap: 6px;
+            width: max-content;
+            padding: 8px;
+            background: #c6c6c6;
+            color: #404040;
+            border: 2px solid #141414;
+            box-shadow: inset 2px 2px #fff, inset -2px -2px #555;
+        }
+
+        .creative-panel header, .creative-panel footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .creative-panel footer { font-size: 12px; }
+        .creative-panel footer span { min-width: 0; overflow-wrap: anywhere; }
+        .creative-panel header button, .creative-panel footer button { padding: 2px 6px; }
+        .creative-panel input[type="search"] { width: 100%; font: inherit; padding: 2px 4px; }
+        .creative-catalog { display: grid; grid-template-columns: auto 14px; gap: 4px; }
+        .creative-catalog input[type="range"] {
+            width: 14px;
+            height: 100%;
+            writing-mode: vertical-lr;
+            direction: ltr;
+            accent-color: #777;
+        }
+        .creative-grid { display: grid; grid-template-columns: repeat(9, var(--slot)); }
+        .creative-catalog .creative-grid { touch-action: none; }
+        .creative-slot {
+            display: grid;
+            place-items: center;
+            width: var(--slot);
+            height: var(--slot);
+            background: #8b8b8b;
+            border: 2px solid;
+            border-color: #373737 #fff #fff #373737;
+            cursor: pointer;
+        }
+        .creative-slot:disabled { cursor: default; }
+        .creative-slot:enabled:hover, .creative-slot:focus-visible { background: #bbb; }
+        .creative-slot img, .creative-cursor { width: 88%; height: 88%; pointer-events: none; }
+        .creative-cursor { position: fixed; z-index: 1; width: 32px; height: 32px; }
+        .creative-cursor--touch { display: none; }
     </style>
 </head>
 

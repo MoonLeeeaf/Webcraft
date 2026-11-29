@@ -286,6 +286,17 @@ export class TouchControls {
         })
         this.container.appendChild(pauseBtn)
 
+        const inventory = document.createElement('button')
+        inventory.type = 'button'
+        inventory.className = 'touch-btn touch-inventory'
+        inventory.textContent = '…'
+        inventory.setAttribute('aria-label', 'Open inventory')
+        inventory.style.cssText = 'top:36px;right:96px;width:54px;height:54px;color:white;background:#333b;border:2px solid #aaa;font-size:24px;'
+        inventory.addEventListener('click', () => {
+            if (this.inputEnabled) gameEvents.emit('open-inventory')
+        })
+        this.container.appendChild(inventory)
+
         // 1. 视角滑动与短按/长按（点按放置，按住破坏）
         lookArea.addEventListener('touchstart', this.onLookStart, { passive: false })
         lookArea.addEventListener('touchmove', this.onLookMove, { passive: false })

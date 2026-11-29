@@ -13,7 +13,7 @@ import { TouchControls } from './TouchControls'
  */
 export class HudLayer {
     readonly element: HTMLElement
-    private hotbar: Hotbar
+    readonly hotbar: Hotbar
     private debug: DebugHud
     private touch: TouchControls
 

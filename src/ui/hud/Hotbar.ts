@@ -22,7 +22,7 @@ export class Hotbar {
         initialBlocks: number[],
         private icons: ItemIconCache
     ) {
-        this.slots = initialBlocks
+        this.slots = [...initialBlocks]
 
         this.injectStyles()
 
@@ -117,7 +117,7 @@ export class Hotbar {
             slot.className = 'hotbar-slot'
             slot.style.left = `${(i * 40) + 2}px`
 
-            const iconUrl = this.icons.get(blockId)
+            const iconUrl = blockId ? this.icons.get(blockId) : ''
             if (iconUrl) {
                 const img = document.createElement('img')
                 img.src = iconUrl
@@ -223,6 +223,20 @@ export class Hotbar {
 
     public getSelectedBlock(): number {
         return this.slots[this.currentIndex]
+    }
+
+    getSlot(index: number): number {
+        return this.slots[index] ?? 0
+    }
+
+    setSlot(index: number, blockId: number) {
+        if (index < 0 || index >= this.slots.length || this.slots[index] === blockId) return
+        this.slots[index] = blockId
+        this.buildDOM()
+    }
+
+    snapshot() {
+        return this.slots.slice()
     }
 
     private updateSelection() {

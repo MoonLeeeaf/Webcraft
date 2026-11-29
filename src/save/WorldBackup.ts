@@ -82,6 +82,13 @@ function validateBackup(input: unknown): WorldBackup[] {
             playerPosition: { x, y, z },
             playerYaw: finite(state.playerYaw), playerPitch: finite(state.playerPitch),
         }
+        if (state.hotbar !== undefined) {
+            if (!Array.isArray(state.hotbar) || state.hotbar.length !== 9 ||
+                state.hotbar.some(key => key !== null && (typeof key !== 'string' || !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(key)))) {
+                throw new Error('Invalid hotbar.')
+            }
+            data.hotbar = state.hotbar
+        }
         if (Math.abs(data.timestamp) > 8.64e15 || [x, y, z].some(n => !Number.isSafeInteger(Math.floor(n)))) {
             throw new Error('Invalid player position or timestamp.')
         }

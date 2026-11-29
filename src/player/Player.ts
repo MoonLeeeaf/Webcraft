@@ -37,6 +37,7 @@ export class Player {
     // 状态标志
     isFlying = false
     isSprinting = false
+    private inputEnabled = true
 
     // 双击检测时间戳
     private lastSpaceTime = 0
@@ -59,7 +60,7 @@ export class Player {
 
     private onKeyDown = (e: KeyboardEvent) => {
         // 忽略长按时的系统重复触发
-        if (e.repeat) return
+        if (!this.inputEnabled || e.defaultPrevented || e.repeat) return
 
         const now = performance.now()
 
@@ -109,7 +110,7 @@ export class Player {
     }
 
     private onMouseMove = (e: MouseEvent) => {
-        if (document.pointerLockElement) {
+        if (this.inputEnabled && document.pointerLockElement) {
             this.yaw -= e.movementX * 0.002
             this.pitch -= e.movementY * 0.002
             const maxPitch = Math.PI / 2 - 0.01
@@ -121,6 +122,14 @@ export class Player {
         window.addEventListener('keydown', this.onKeyDown)
         window.addEventListener('keyup', this.onKeyUp)
         document.addEventListener('mousemove', this.onMouseMove)
+    }
+
+    setInputEnabled(enabled: boolean) {
+        this.inputEnabled = enabled
+        if (enabled) return
+        this.keys = {}
+        this.isSprinting = false
+        this.lastSpaceTime = this.lastWTime = -Infinity
     }
 
     public dispose() {
