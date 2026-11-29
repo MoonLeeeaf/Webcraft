@@ -58,6 +58,9 @@ import { OakTrapdoorBlock } from './OakTrapdoorBlock'
 import { SlabBlock } from './SlabBlock'
 import { StairBlock } from './StairBlock'
 import { TorchBlock } from './TorchBlock'
+import { OakFenceBlock } from './OakFenceBlock'
+import { OakFenceGateBlock } from './OakFenceGateBlock'
+import { GlassPaneBlock } from './GlassPaneBlock'
 
 // ==========================================
 // 基础 / 地形
@@ -246,6 +249,9 @@ export const OAK_STAIRS = registry.register(new StairBlock({
     name: 'oak_stairs', texTop: 'planks_oak', texSide: 'planks_oak', texBottom: 'planks_oak', sound: 'wood', hardness: 2,
 }))
 export const TORCH = registry.register(new TorchBlock())
+export const OAK_FENCE = registry.register(new OakFenceBlock())
+export const OAK_FENCE_GATE = registry.register(new OakFenceGateBlock())
+export const GLASS_PANE = registry.register(new GlassPaneBlock())
 export const GLOWSTONE = registry.register(new CubeBlock({
     name: 'glowstone', texTop: 'glowstone', texSide: 'glowstone', texBottom: 'glowstone',
     sound: 'stone', breakSound: 'glass', hardness: 0.3, lightEmission: 15,

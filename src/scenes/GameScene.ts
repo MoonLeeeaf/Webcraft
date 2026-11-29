@@ -275,7 +275,8 @@ export class GameScene extends Scene {
         } else {
             const sneaking = this.player.keys.ShiftLeft || this.player.keys.ShiftRight
             const target = registry.get(this.world.getBlock(hit.x, hit.y, hit.z))
-            const used = !sneaking && target?.use(this.world, hit.x, hit.y, hit.z)
+            const direction = { x: -Math.sin(this.player.yaw), z: -Math.cos(this.player.yaw) }
+            const used = !sneaking && target?.use(this.world, hit.x, hit.y, hit.z, direction)
             if (used) {
                 if (typeof used === 'string') {
                     this.sounds.playBlockSound(used, { x: hit.x + 0.5, y: hit.y + 0.5, z: hit.z + 0.5 })
@@ -290,7 +291,7 @@ export class GameScene extends Scene {
             const selected = registry.get(this.hud.getSelectedBlock())
             if (!selected || selected.id === AIR) return
             const context = { normal,
-                direction: { x: -Math.sin(this.player.yaw), z: -Math.cos(this.player.yaw) },
+                direction,
                 hitY: hit.pos.y - hit.y, localX: hit.pos.x - hit.x, localZ: hit.pos.z - hit.z }
             const playerBox = this.playerCollisionBox()
             const tryMerge = (x: number, y: number, z: number, adjacent: boolean) => {

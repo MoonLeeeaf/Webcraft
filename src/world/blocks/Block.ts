@@ -142,13 +142,13 @@ export abstract class Block {
     blocksLight(_state: number): boolean { return this.opaque }
 
     /** False passes through to placement; a sound name consumes the click and plays it. */
-    use(_world: BlockWorld, _x: number, _y: number, _z: number): boolean | BlockSoundName { return false }
+    use(_world: BlockWorld, _x: number, _y: number, _z: number, _direction?: PlacementContext['direction']): boolean | BlockSoundName { return false }
 
     isValidData(data: number): boolean {
         return data === 0
     }
 
-    getFaceMaterial(axis: BlockAxis, direction: number, _data: number): MaterialDesc {
+    getFaceMaterial(axis: BlockAxis, direction: number, _data: number, _box?: BlockBox): MaterialDesc {
         return this.getMaterial(axis === 1 ? (direction > 0 ? 'top' : 'bottom') : 'side')
     }
 

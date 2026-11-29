@@ -43,6 +43,8 @@ export const BLOCK_SOUNDS = {
     doorClose: `${SOUNDS}/block/wooden_door/close.ogg`,
     trapdoorOpen: `${SOUNDS}/block/wooden_trapdoor/open1.ogg`,
     trapdoorClose: `${SOUNDS}/block/wooden_trapdoor/close1.ogg`,
+    fenceGateOpen: `${SOUNDS}/block/fence_gate/open1.ogg`,
+    fenceGateClose: `${SOUNDS}/block/fence_gate/close1.ogg`,
 } as const
 
 export type UiSoundName = keyof typeof UI_SOUNDS

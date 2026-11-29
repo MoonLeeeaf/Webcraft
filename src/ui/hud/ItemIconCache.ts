@@ -2,6 +2,9 @@ import * as THREE from 'three'
 import { registry } from '@/world/BlockRegistry'
 import { SlabBlock } from '@/world/blocks/SlabBlock'
 import { StairBlock } from '@/world/blocks/StairBlock'
+import { OakFenceBlock } from '@/world/blocks/OakFenceBlock'
+import { OakFenceGateBlock } from '@/world/blocks/OakFenceGateBlock'
+import { GlassPaneBlock } from '@/world/blocks/GlassPaneBlock'
 import { Renderer } from '@/render/Renderer'
 
 /**
@@ -44,7 +47,8 @@ export class ItemIconCache {
                 alphaTest: source.alphaTest, transparent: source.transparent, depthWrite: source.depthWrite })
         }
         const side = makeMaterial('side')
-        const shaped = block instanceof SlabBlock || block instanceof StairBlock
+        const shaped = block instanceof SlabBlock || block instanceof StairBlock || block instanceof OakFenceBlock ||
+            block instanceof OakFenceGateBlock || block instanceof GlassPaneBlock
         const flat = block.renderType === 'CROSS' || (block.renderType === 'CUSTOM' && !shaped)
         const materials = flat ? [side] : [side, makeMaterial('top'), makeMaterial('bottom')]
 

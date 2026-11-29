@@ -3,7 +3,7 @@ import { CHUNK_SIZE } from '@/config/constants'
 import { registry } from '@/world/BlockRegistry'
 import { Chunk } from '@/world/Chunk'
 import { World } from '@/world/World'
-import type { BlockAxis } from '@/world/blocks/Block'
+import type { BlockAxis, BlockBox } from '@/world/blocks/Block'
 import { lightBrightness } from '@/world/VoxelLighting'
 
 const FACE_LIGHT: Record<string, number> = {
@@ -58,23 +58,29 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                         for (const axis of [0, 1, 2] as const) for (const dir of [-1, 1]) {
                             const u = (axis + 1) % 3, v = (axis + 2) % 3
                             const plane = dir > 0 ? max[axis] : min[axis]
-                            if (boxes.some(other => {
-                                if (other === box) return false
+                            const faceCoveredBy = (other: BlockBox, at: number) => {
                                 const lo = [other.x0, other.y0, other.z0], hi = [other.x1, other.y1, other.z1]
-                                return (dir > 0 ? lo[axis] : hi[axis]) === plane &&
+                                return (dir > 0 ? lo[axis] : hi[axis]) === at &&
                                     lo[u] <= min[u] && hi[u] >= max[u] && lo[v] <= min[v] && hi[v] >= max[v]
-                            })) continue
+                            }
+                            if (boxes.some(other => other !== box && faceCoveredBy(other, plane))) continue
                             const normal = [0, 0, 0]
                             normal[axis] = dir
                             let faceSample = sample
                             // A full custom block (e.g. a double slab) is dark inside.
                             // Its exposed faces use the light outside, just like cube faces.
-                            if (opaque && plane === (dir > 0 ? 1 : 0)) {
+                            if ((opaque || def.cullSame) && plane === (dir > 0 ? 1 : 0)) {
                                 const nx = x + normal[0], ny = y + normal[1], nz = z + normal[2]
-                                if (isOpaqueAt(getBlockGlobal(nx, ny, nz), nx, ny, nz)) continue
-                                faceSample = world.lighting.sample(baseX + nx, baseY + ny, baseZ + nz)
+                                const neighbor = getBlockGlobal(nx, ny, nz)
+                                if (isOpaqueAt(neighbor, nx, ny, nz)) continue
+                                if (def.cullSame && neighbor === id) {
+                                    const adjacent = { world, x: baseX + nx, y: baseY + ny, z: baseZ + nz }
+                                    const neighborData = world.getBlockData(adjacent.x, adjacent.y, adjacent.z)
+                                    if (def.getModelBoxes(neighborData, adjacent).some(other => faceCoveredBy(other, plane - dir))) continue
+                                }
+                                if (opaque) faceSample = world.lighting.sample(baseX + nx, baseY + ny, baseZ + nz)
                             }
-                            const material = def.getFaceMaterial(axis, dir, state).key
+                            const material = def.getFaceMaterial(axis, dir, state, box).key
                             if (!groups.has(material)) groups.set(material, { positions: [], normals: [], colors: [], uvs: [], indices: [], vertCount: 0 })
                             const group = groups.get(material)!
                             const light = lightBrightness(faceSample, FACE_LIGHT[normal.join(',')], def.lightEmission)
