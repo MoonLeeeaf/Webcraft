@@ -83,12 +83,13 @@ export class SoundManager {
     /**
      * 落地音效。原版口径（MCPE 0.11 `Mob::causeFallDamage` / Java 1.12）：
      * 伤害 = ceil(下落距离 - 跳跃提升 - 3)，只有 > 0 才出声；
-     * 伤害 ≤ 4 用 fallsmall，否则 fallbig，音量固定 0.75、音高 1.0。
+     * 伤害 ≤ 4 用 fallsmall，否则随机选择一个 fallbig 变体，音量 0.75。
      */
     public playFall(distance: number) {
         const damage = Math.ceil(distance - 3)
         if (damage <= 0) return
-        this.playOneShot(damage <= 4 ? 'fallSmall' : 'fallBig', 0.75)
+        const sound = damage <= 4 ? 'fallSmall' : Math.random() < 0.5 ? 'fallBig' : 'fallBig2'
+        this.playOneShot(sound, 0.75)
     }
 
     private playOneShot(name: OneShotSoundName, volume = 1) {

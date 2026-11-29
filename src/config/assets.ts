@@ -30,11 +30,12 @@ export const UI_SOUNDS = {
 
 /**
  * 玩家音效，路径沿用 Java 资源包（`sounds/damage/`）。
- * 落地时按摔落高度在 fallSmall / fallBig 之间二选一。
+ * 落地时按摔落高度选择轻落地或重落地音效。
  */
 export const PLAYER_SOUNDS = {
     fallSmall: `${SOUNDS}/damage/fallsmall.ogg`,
     fallBig: `${SOUNDS}/damage/fallbig.ogg`,
+    fallBig2: `${SOUNDS}/damage/fallbig2.ogg`,
 } as const
 
 export const BLOCK_SOUNDS = {
