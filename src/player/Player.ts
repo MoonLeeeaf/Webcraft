@@ -3,7 +3,7 @@ import { World } from '@/world/World'
 import { gameEvents } from '@/core/EventBus'
 import { AABB, moveAABB } from '@/world/phys'
 import {
-    GRAVITY, VERTICAL_DRAG, AIR_DRAG, GROUND_DRAG,
+    GRAVITY, VERTICAL_DRAG, GROUND_DRAG,
     WALK_ACCEL, SPRINT_ACCEL, FLY_ACCEL, FLY_DRAG, FLY_IDLE_DRAG,
     FLY_VERTICAL_ACCEL, FLY_VERTICAL_DRAG,
     JUMP_VELOCITY, MAX_FALL_SPEED,
