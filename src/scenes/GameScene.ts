@@ -13,8 +13,8 @@ import { HudRoot } from '@/ui/hud/HudRoot'
 import { HudLayer } from '@/ui/hud/HudLayer'
 import { ItemIconCache } from '@/ui/hud/ItemIconCache'
 import { PauseScene } from './PauseScene'
-import { SaveManager, type SaveData, type WorldSession } from '@/save/SaveManager'
 import { InventoryScene } from './InventoryScene'
+import { SaveManager, type SaveData, type WorldSession } from '@/save/SaveManager'
 import { gameEvents } from '@/core/EventBus'
 import { registry } from '@/world/BlockRegistry'
 import { SoundManager } from '@/audio/SoundManager'
@@ -99,10 +99,10 @@ export class GameScene extends Scene {
             },
             playerYaw: this.player.yaw,
             playerPitch: this.player.pitch,
+            hotbar: this.hud.hotbar.snapshot().map(id => id ? registry.get(id)?.key ?? null : null),
             timestamp: Date.now()
         }
         // 先前失败的自动保存不能阻止最新快照（尤其是退出存档）重试。
-            hotbar: this.hud.hotbar.snapshot().map(id => id ? registry.get(id)?.key ?? null : null),
         const save = this.saveQueue.then(async () => {
             const chunks = this.world.captureChunks()
             await SaveManager.save(this.session.id, data, chunks)
@@ -142,19 +142,19 @@ export class GameScene extends Scene {
         this.paused = true
         this.chunkManager.paused = true
         this.hud.setInputEnabled(false)
+        this.player.setInputEnabled(false)
     }
 
     onResume() {
         if (!this.isReady) return
-        this.player.setInputEnabled(false)
         this.paused = false
         this.chunkManager.paused = false
         this.hud.setInputEnabled(true)
+        this.player.setInputEnabled(true)
         this.requestPointerLock()
     }
 
     tick(dt: number) {
-        this.player.setInputEnabled(true)
         if (!this.isReady || this.paused) return
         this.tickCount++
 
@@ -264,6 +264,7 @@ export class GameScene extends Scene {
             const pz = hit.z + normal.z
             if (!this.intersectsPlayer(px, py, pz)) {
                 const selected = this.hud.getSelectedBlock()
+                if (selected === AIR) return
                 const axis = normal.x !== 0 ? 0 : normal.z !== 0 ? 2 : 1
                 const data = registry.get(selected)?.getPlacementData(axis) ?? 0
                 this.world.setBlock(px, py, pz, selected, 'player-place', data)
@@ -272,7 +273,6 @@ export class GameScene extends Scene {
     }
 
     private scheduleSave() {
-                if (selected === AIR) return
         this.cancelScheduledSave()
         this.saveTimeout = window.setTimeout(() => {
             this.saveTimeout = null
@@ -313,6 +313,7 @@ export class GameScene extends Scene {
     // === 输入 ===
 
     private bindInput() {
+        document.addEventListener('keydown', this.onInventoryKey)
         document.addEventListener('contextmenu', this.onContextMenu)
         document.addEventListener('mousedown', this.onMouseDown)
         document.addEventListener('pointerlockchange', this.onPointerLockChange)
@@ -322,10 +323,11 @@ export class GameScene extends Scene {
         gameEvents.on('spawn-falling-block', this.onSpawnFallingBlock)
         gameEvents.on('player-land', this.onPlayerLand)
         gameEvents.on('pause-game', this.onPauseRequest)
+        gameEvents.on('open-inventory', this.openInventory)
     }
 
-        document.addEventListener('keydown', this.onInventoryKey)
     private unbindInput() {
+        document.removeEventListener('keydown', this.onInventoryKey)
         document.removeEventListener('contextmenu', this.onContextMenu)
         document.removeEventListener('mousedown', this.onMouseDown)
         document.removeEventListener('pointerlockchange', this.onPointerLockChange)
@@ -334,25 +336,12 @@ export class GameScene extends Scene {
         gameEvents.off('touch-place-block', this.onTouchPlace)
         gameEvents.off('spawn-falling-block', this.onSpawnFallingBlock)
         gameEvents.off('player-land', this.onPlayerLand)
-        gameEvents.on('open-inventory', this.openInventory)
         gameEvents.off('pause-game', this.onPauseRequest)
+        gameEvents.off('open-inventory', this.openInventory)
     }
 
-        document.removeEventListener('keydown', this.onInventoryKey)
     private onContextMenu = (e: MouseEvent) => {
         e.preventDefault()
-    }
-
-    private onMouseDown = (e: MouseEvent) => {
-        if (!this.active || this.paused) return
-        if (!document.pointerLockElement) return
-
-        if (e.button === 0) this.handleAction('break')
-        gameEvents.off('open-inventory', this.openInventory)
-        else if (e.button === 2) this.handleAction('place')
-    }
-
-    private onCanvasClick = () => {
     }
 
     private onInventoryKey = (event: KeyboardEvent) => {
@@ -364,6 +353,17 @@ export class GameScene extends Scene {
     private openInventory = () => {
         if (!this.isReady || !this.active || this.paused) return
         this.scenes.push(new InventoryScene(this.scenes, this.hud.hotbar, this.icons, () => this.scheduleSave()))
+    }
+
+    private onMouseDown = (e: MouseEvent) => {
+        if (!this.active || this.paused) return
+        if (!document.pointerLockElement) return
+
+        if (e.button === 0) this.handleAction('break')
+        else if (e.button === 2) this.handleAction('place')
+    }
+
+    private onCanvasClick = () => {
         if (!this.active || this.paused) return
         this.requestPointerLock()
     }
