@@ -249,7 +249,9 @@ export class GameScene extends Scene {
         if (hit) {
             this.highlightMesh.visible = true
             const def = registry.get(this.world.getBlock(hit.x, hit.y, hit.z))
-            const box = def?.getSelectionBoxes(hit.x, hit.y, hit.z, this.world.getBlockData(hit.x, hit.y, hit.z))[0]
+            const boxes = def?.getSelectionBoxes(hit.x, hit.y, hit.z, this.world.getBlockData(hit.x, hit.y, hit.z), this.world)
+            const { x, y, z } = hit.pos
+            const box = boxes?.find(b => x >= b.x0 - 1e-8 && x <= b.x1 + 1e-8 && y >= b.y0 - 1e-8 && y <= b.y1 + 1e-8 && z >= b.z0 - 1e-8 && z <= b.z1 + 1e-8)
             this.highlightMesh.position.set(box ? (box.x0 + box.x1) / 2 : hit.x + 0.5,
                 box ? (box.y0 + box.y1) / 2 : hit.y + 0.5, box ? (box.z0 + box.z1) / 2 : hit.z + 0.5)
             this.highlightMesh.scale.set(box ? box.x1 - box.x0 : 1, box ? box.y1 - box.y0 : 1, box ? box.z1 - box.z0 : 1)
@@ -287,12 +289,26 @@ export class GameScene extends Scene {
             const pz = hit.z + normal.z
             const selected = registry.get(this.hud.getSelectedBlock())
             if (!selected || selected.id === AIR) return
-            const states = selected.getPlacementStates({ normal,
+            const context = { normal,
                 direction: { x: -Math.sin(this.player.yaw), z: -Math.cos(this.player.yaw) },
-                hitY: hit.pos.y - hit.y, localX: hit.pos.x - hit.x, localZ: hit.pos.z - hit.z })
+                hitY: hit.pos.y - hit.y, localX: hit.pos.x - hit.x, localZ: hit.pos.z - hit.z }
             const playerBox = this.playerCollisionBox()
+            const tryMerge = (x: number, y: number, z: number, adjacent: boolean) => {
+                if (this.world.getBlock(x, y, z) !== selected.id) return false
+                const merged = selected.getMergedData(this.world.getBlockData(x, y, z), context, adjacent)
+                if (merged === undefined) return false
+                if (!selected.getCollisionBoxes(x, y, z, merged).some(box => box.intersects(playerBox)) &&
+                    this.world.setBlock(x, y, z, selected.id, 'player-place', merged)) {
+                    this.scheduleSave()
+                    this.sounds.playBlockPlace(selected.sound, { x: x + 0.5, y: y + 0.5, z: z + 0.5 })
+                }
+                return true
+            }
+            if (tryMerge(hit.x, hit.y, hit.z, false) || tryMerge(px, py, pz, true)) return
+            const states = selected.getPlacementStates(context)
+            if (!states.length) return
             if (states.some((data, i) => this.world.getBlock(px, py + i, pz) !== AIR ||
-                selected.getCollisionBoxes(px, py + i, pz, data).some(box => box.intersects(playerBox)))) return
+                selected.getCollisionBoxes(px, py + i, pz, data, this.world).some(box => box.intersects(playerBox)))) return
             this.world.setBlock(px, py, pz, selected.id, 'player-place', states[0])
         }
     }

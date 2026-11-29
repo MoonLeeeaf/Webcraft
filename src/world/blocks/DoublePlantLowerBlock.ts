@@ -1,6 +1,6 @@
 import { BlockWorld } from './Block'
 import { registry } from '../BlockRegistry'
-import { CrossBlock, CrossBlockOptions } from './CrossBlock'
+import { DoublePlantBlock } from './DoublePlantBlock'
 
 /**
  * 双格植物基类（高草、向日葵、丁香、玫瑰丛、牡丹、大型蕨）。
@@ -10,19 +10,6 @@ import { CrossBlock, CrossBlockOptions } from './CrossBlock'
  * - 上半段必须踩在同一株的下半段上
  * - 破坏任意一半会静默移除另一半，不重复出声
  */
-abstract class DoublePlantBlock extends CrossBlock {
-    /** 另一半的注册名 */
-    protected abstract readonly counterpartName: string
-
-    constructor(options: CrossBlockOptions) {
-        super(options)
-    }
-
-    protected get counterpartId(): number {
-        return registry.getByName(this.counterpartName)?.id ?? 0
-    }
-}
-
 /** 双格植物的下半段 */
 export abstract class DoublePlantLowerBlock extends DoublePlantBlock {
     onPlace(world: BlockWorld, x: number, y: number, z: number): void {
@@ -51,27 +38,6 @@ export abstract class DoublePlantLowerBlock extends DoublePlantBlock {
     onNeighborChanged(world: BlockWorld, x: number, y: number, z: number): void {
         const below = registry.get(world.getBlock(x, y - 1, z))
         if (!below || !below.solid) {
-            world.setBlock(x, y, z, 0)
-        }
-    }
-}
-
-/** 双格植物的上半段 */
-export abstract class DoublePlantUpperBlock extends DoublePlantBlock {
-    onPlace(world: BlockWorld, x: number, y: number, z: number): void {
-        if (world.getBlock(x, y - 1, z) !== this.counterpartId) {
-            world.setBlock(x, y, z, 0, 'rollback')
-        }
-    }
-
-    onBreak(world: BlockWorld, x: number, y: number, z: number): void {
-        if (world.getBlock(x, y - 1, z) === this.counterpartId) {
-            world.setBlock(x, y - 1, z, 0, 'silent')
-        }
-    }
-
-    onNeighborChanged(world: BlockWorld, x: number, y: number, z: number): void {
-        if (world.getBlock(x, y - 1, z) !== this.counterpartId) {
             world.setBlock(x, y, z, 0)
         }
     }

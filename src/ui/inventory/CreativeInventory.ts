@@ -1,5 +1,5 @@
 import { registry } from '@/world/BlockRegistry'
-import { DoublePlantUpperBlock } from '@/world/blocks/DoublePlant'
+import { DoublePlantUpperBlock } from '@/world/blocks/DoublePlantUpperBlock'
 import type { Hotbar } from '@/ui/hud/Hotbar'
 import type { ItemIconCache } from '@/ui/hud/ItemIconCache'
 

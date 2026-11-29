@@ -31,6 +31,13 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
         return world.getBlock(baseX + lx, baseY + ly, baseZ + lz)
     }
 
+    const isOpaqueAt = (id: number, x: number, y: number, z: number) => {
+        const block = registry.get(id)
+        if (!block) return false
+        if (block.renderType !== 'CUSTOM') return block.opaque
+        return block.blocksLight(world.getBlockData(baseX + x, baseY + y, baseZ + z))
+    }
+
     // ==========================================
     // 阶段 1：处理所有特殊的十字模型（花草、高草等）
     // ==========================================
@@ -43,27 +50,45 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                 const def = registry.get(id)
                 if (def?.renderType === 'CUSTOM') {
                     const state = chunk.getBlockData(x, y, z)
+                    const opaque = def.blocksLight(state)
                     const sample = world.lighting.sample(baseX + x, baseY + y, baseZ + z)
-                    for (const box of def.getModelBoxes(state)) {
+                    const boxes = def.getModelBoxes(state, { world, x: baseX + x, y: baseY + y, z: baseZ + z })
+                    for (const box of boxes) {
                         const min = [box.x0, box.y0, box.z0], max = [box.x1, box.y1, box.z1]
                         for (const axis of [0, 1, 2] as const) for (const dir of [-1, 1]) {
                             const u = (axis + 1) % 3, v = (axis + 2) % 3
+                            const plane = dir > 0 ? max[axis] : min[axis]
+                            if (boxes.some(other => {
+                                if (other === box) return false
+                                const lo = [other.x0, other.y0, other.z0], hi = [other.x1, other.y1, other.z1]
+                                return (dir > 0 ? lo[axis] : hi[axis]) === plane &&
+                                    lo[u] <= min[u] && hi[u] >= max[u] && lo[v] <= min[v] && hi[v] >= max[v]
+                            })) continue
+                            const normal = [0, 0, 0]
+                            normal[axis] = dir
+                            let faceSample = sample
+                            // A full custom block (e.g. a double slab) is dark inside.
+                            // Its exposed faces use the light outside, just like cube faces.
+                            if (opaque && plane === (dir > 0 ? 1 : 0)) {
+                                const nx = x + normal[0], ny = y + normal[1], nz = z + normal[2]
+                                if (isOpaqueAt(getBlockGlobal(nx, ny, nz), nx, ny, nz)) continue
+                                faceSample = world.lighting.sample(baseX + nx, baseY + ny, baseZ + nz)
+                            }
                             const material = def.getFaceMaterial(axis, dir, state).key
                             if (!groups.has(material)) groups.set(material, { positions: [], normals: [], colors: [], uvs: [], indices: [], vertCount: 0 })
                             const group = groups.get(material)!
-                            const normal = [0, 0, 0]
-                            normal[axis] = dir
-                            const light = lightBrightness(sample, FACE_LIGHT[normal.join(',')], def.lightEmission)
+                            const light = lightBrightness(faceSample, FACE_LIGHT[normal.join(',')], def.lightEmission)
                             const corners = dir > 0 ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0, 0], [0, 1], [1, 1], [1, 0]]
                             for (const [s, t] of corners) {
                                 const p = min.slice()
                                 p[axis] = dir > 0 ? max[axis] : min[axis]
                                 p[u] = s ? max[u] : min[u]
                                 p[v] = t ? max[v] : min[v]
+                                group.uvs.push(...def.getModelUV(axis, dir, state, p[0], p[1], p[2]))
+                                def.transformModelVertex(state, p)
                                 group.positions.push(x + p[0], y + p[1], z + p[2])
                                 group.normals.push(...normal)
                                 group.colors.push(light, light, light)
-                                group.uvs.push(...def.getModelUV(axis, dir, state, p[0], p[1], p[2]))
                             }
                             const n = group.vertCount
                             group.indices.push(n, n + 1, n + 2, n, n + 2, n + 3)
@@ -146,7 +171,7 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                                 neighbor[d] += dir
                                 // 【关键】：使用 getBlockGlobal 去查邻居，实现无缝接壤
                                 const neighborId = getBlockGlobal(neighbor[0], neighbor[1], neighbor[2])
-                                if (!registry.isOpaque(neighborId)) {
+                                if (!isOpaqueAt(neighborId, neighbor[0], neighbor[1], neighbor[2])) {
                                     // 玻璃等 cullSame 方块：和同种方块相邻时不出面，避免内部重叠
                                     if (!(def.cullSame && neighborId === id)) {
                                         const light = world.lighting.sample(baseX + neighbor[0], baseY + neighbor[1], baseZ + neighbor[2])

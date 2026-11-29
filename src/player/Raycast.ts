@@ -59,7 +59,7 @@ export function raycast(
         // id 0 是空气；其余方块都走选取箱（花草等无碰撞方块回退整格）
         if (id !== 0) {
             const block = registry.get(id)
-            for (const box of block?.getSelectionBoxes(ix, iy, iz, world.getBlockData(ix, iy, iz)) ?? []) {
+            for (const box of block?.getSelectionBoxes(ix, iy, iz, world.getBlockData(ix, iy, iz), world) ?? []) {
                 const hit = box.clip(from, to)
                 if (!hit.isHit()) continue
 

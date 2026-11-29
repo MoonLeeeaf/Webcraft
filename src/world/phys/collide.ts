@@ -37,7 +37,10 @@ export function moveAABB(
     dx: number,
     dy: number,
     dz: number,
+    stepHeight = 0,
+    wasOnGround = false,
 ): MoveResult {
+    const start = stepHeight > 0 && dy <= 0 ? box.clone() : undefined
     // Y：向下被挡视为落地，向上被挡清零垂直速度
     let moveY = dy
     if (moveY !== 0) {
@@ -74,6 +77,18 @@ export function moveAABB(
             moveZ = block.clipZCollide(box, moveZ)
         }
         box.move(0, 0, moveZ)
+    }
+
+    if (start && (wasOnGround || (dy < 0 && blockedY)) && (moveX !== dx || moveZ !== dz)) {
+        const rise = moveAABB(world, start, 0, stepHeight, 0)
+        if (rise.dy > 0) {
+            const across = moveAABB(world, start, dx, 0, dz)
+            if (across.dx ** 2 + across.dz ** 2 > moveX ** 2 + moveZ ** 2) {
+                const down = moveAABB(world, start, 0, -rise.dy + dy, 0)
+                box.setFrom(start)
+                return { ...across, dy: rise.dy + down.dy, blockedY: down.blockedY, onGround: down.onGround }
+            }
+        }
     }
 
     return {

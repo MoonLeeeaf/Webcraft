@@ -227,7 +227,6 @@ export class Player {
         }
 
         // 3. 位移（阻尼在移动之后才乘），按原版顺序 Y → X → Z 做扫掠碰撞
-        this.onGround = false
         const yBefore = this.position.y
         this.moveWithCollision()
 
@@ -286,6 +285,8 @@ export class Player {
             this.velocity.x,
             this.velocity.y,
             this.velocity.z,
+            this.isFlying ? 0 : 0.6,
+            this.onGround,
         )
 
         if (moved.blockedX) this.velocity.x = 0

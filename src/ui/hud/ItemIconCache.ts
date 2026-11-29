@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { registry } from '@/world/BlockRegistry'
+import { SlabBlock } from '@/world/blocks/SlabBlock'
+import { StairBlock } from '@/world/blocks/StairBlock'
 import { Renderer } from '@/render/Renderer'
 
 /**
@@ -36,36 +38,41 @@ export class ItemIconCache {
         const block = registry.get(blockId)
         if (!block) return ''
 
-        let geo: THREE.BufferGeometry
-
         const makeMaterial = (face: 'side' | 'top' | 'bottom') => {
             const source = this.gameRenderer.getMaterial(block.getMaterial(face).key) as THREE.MeshBasicMaterial
             return new THREE.MeshLambertMaterial({ map: source.map, color: source.color, side: source.side,
                 alphaTest: source.alphaTest, transparent: source.transparent, depthWrite: source.depthWrite })
         }
         const side = makeMaterial('side')
-        const flat = block.renderType === 'CROSS' || block.renderType === 'CUSTOM'
+        const shaped = block instanceof SlabBlock || block instanceof StairBlock
+        const flat = block.renderType === 'CROSS' || (block.renderType === 'CUSTOM' && !shaped)
         const materials = flat ? [side] : [side, makeMaterial('top'), makeMaterial('bottom')]
 
         if (flat) {
-            geo = new THREE.PlaneGeometry(1.6, 1.6)
             this.iconCamera.position.set(0, 0, 3)
             this.iconCamera.rotation.set(0, 0, 0)
         } else {
-            geo = new THREE.BoxGeometry(1.4, 1.4, 1.4)
             this.iconCamera.position.set(2, 2, 2)
             this.iconCamera.lookAt(0, 0, 0)
         }
 
-        const mesh = new THREE.Mesh(geo, materials.length === 1 ? side : [side, side, materials[1], materials[2], side, side])
-        mesh.rotation.x = Math.PI / 6
-        mesh.rotation.y = -Math.PI / 4
+        const model = new THREE.Group()
+        const geometries = shaped ? block.getModelBoxes(0).map(box => {
+            const geo = new THREE.BoxGeometry(1.4 * (box.x1 - box.x0), 1.4 * (box.y1 - box.y0), 1.4 * (box.z1 - box.z0))
+            geo.translate(0.7 * (box.x0 + box.x1 - 1), 0.7 * (box.y0 + box.y1 - 1), 0.7 * (box.z0 + box.z1 - 1))
+            return geo
+        }) : [flat ? new THREE.PlaneGeometry(1.6, 1.6) : new THREE.BoxGeometry(1.4, 1.4, 1.4)]
+        for (const geo of geometries) {
+            model.add(new THREE.Mesh(geo, flat ? side : [side, side, materials[1], materials[2], side, side]))
+        }
+        model.rotation.x = Math.PI / 6
+        model.rotation.y = -Math.PI / 4
 
-        this.iconScene.add(mesh)
+        this.iconScene.add(model)
         this.iconRenderer.render(this.iconScene, this.iconCamera)
 
-        this.iconScene.remove(mesh)
-        geo.dispose()
+        this.iconScene.remove(model)
+        for (const geo of geometries) geo.dispose()
         materials.forEach(material => material.dispose())
 
         const url = this.iconRenderer.domElement.toDataURL('image/png')

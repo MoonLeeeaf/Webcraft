@@ -83,6 +83,13 @@ export interface PlacementContext {
     localZ: number
 }
 
+export interface ShapeContext {
+    world: BlockWorld
+    x: number
+    y: number
+    z: number
+}
+
 export abstract class Block {
     id = -1
     readonly name: string
@@ -128,6 +135,12 @@ export abstract class Block {
         return [this.getPlacementData(normal.x ? 0 : normal.z ? 2 : 1)]
     }
 
+    getMergedData(_state: number, _context: PlacementContext, _adjacent: boolean): number | undefined { return undefined }
+
+    supportsTorch(_state: number): boolean { return this.opaque }
+
+    blocksLight(_state: number): boolean { return this.opaque }
+
     /** False passes through to placement; a sound name consumes the click and plays it. */
     use(_world: BlockWorld, _x: number, _y: number, _z: number): boolean | BlockSoundName { return false }
 
@@ -147,7 +160,7 @@ export abstract class Block {
      * 返回方块在世界坐标中的碰撞箱。
      * 需要随邻居变化形状的方块（栅栏、楼梯等）可以重写此方法。
      */
-    getCollisionBoxes(x: number, y: number, z: number, _data = 0): AABB[] {
+    getCollisionBoxes(x: number, y: number, z: number, _data = 0, _world?: BlockWorld): AABB[] {
         if (this.collisionBoxes !== undefined) {
             return localToWorld(this.collisionBoxes, x, y, z)
         }
@@ -160,7 +173,7 @@ export abstract class Block {
      * 没有配置选取箱时优先用碰撞箱；花草这类无碰撞方块回退为整格，
      * 与旧的「非空气即可选中」行为保持一致。需要动态形状时可重写。
      */
-    getSelectionBoxes(x: number, y: number, z: number, _data = 0): AABB[] {
+    getSelectionBoxes(x: number, y: number, z: number, _data = 0, _world?: BlockWorld): AABB[] {
         if (this.selectionBoxes !== undefined) {
             return localToWorld(this.selectionBoxes, x, y, z)
         }
@@ -179,7 +192,9 @@ export abstract class Block {
     // 【新增】：当周围（上下左右）的方块发生变化时触发
     onNeighborChanged(_world: BlockWorld, _x: number, _y: number, _z: number): void {}
 
-    getModelBoxes(_data: number): readonly BlockBox[] { return [] }
+    getModelBoxes(_data: number, _context?: ShapeContext): readonly BlockBox[] { return [] }
+
+    transformModelVertex(_data: number, _vertex: number[]) { }
 
     getModelUV(axis: BlockAxis, _direction: number, _data: number, x: number, y: number, z: number): readonly [number, number] {
         return [axis === 0 ? z : x, axis === 1 ? z : y]

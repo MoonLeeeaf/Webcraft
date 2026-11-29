@@ -6,7 +6,8 @@ import { SandBlock } from './SandBlock'
 import { GrassBlock } from './GrassBlock'
 import { BedrockBlock } from './BedrockBlock'
 import { ShortGrassBlock } from './ShortGrassBlock'
-import { TallGrassLowerBlock, TallGrassUpperBlock } from './TallGrass'
+import { TallGrassLowerBlock } from './TallGrassLowerBlock'
+import { TallGrassUpperBlock } from './TallGrassUpperBlock'
 import { CobblestoneBlock } from './CobblestoneBlock'
 import { GraniteBlock } from './GraniteBlock'
 import { DioriteBlock } from './DioriteBlock'
@@ -37,17 +38,26 @@ import { WoolBlock } from './WoolBlock'
 import { GlassBlock } from './GlassBlock'
 import { FlowerBlock } from './FlowerBlock'
 import { SaplingBlock } from './SaplingBlock'
-import { SunflowerLowerBlock, SunflowerUpperBlock } from './Sunflower'
-import { LilacLowerBlock, LilacUpperBlock } from './Lilac'
-import { RoseBushLowerBlock, RoseBushUpperBlock } from './RoseBush'
-import { PeonyLowerBlock, PeonyUpperBlock } from './Peony'
-import { TallFernLowerBlock, TallFernUpperBlock } from './TallFern'
+import { SunflowerLowerBlock } from './SunflowerLowerBlock'
+import { SunflowerUpperBlock } from './SunflowerUpperBlock'
+import { LilacLowerBlock } from './LilacLowerBlock'
+import { LilacUpperBlock } from './LilacUpperBlock'
+import { RoseBushLowerBlock } from './RoseBushLowerBlock'
+import { RoseBushUpperBlock } from './RoseBushUpperBlock'
+import { PeonyLowerBlock } from './PeonyLowerBlock'
+import { PeonyUpperBlock } from './PeonyUpperBlock'
+import { TallFernLowerBlock } from './TallFernLowerBlock'
+import { TallFernUpperBlock } from './TallFernUpperBlock'
 import { BrownMushroomBlock } from './BrownMushroomBlock'
 import { RedMushroomBlock } from './RedMushroomBlock'
 import { FernBlock } from './FernBlock'
 import { DeadBushBlock } from './DeadBushBlock'
 import { CubeBlock } from './CubeBlock'
-import { OakDoorBlock, OakTrapdoorBlock } from './DoorBlocks'
+import { OakDoorBlock } from './OakDoorBlock'
+import { OakTrapdoorBlock } from './OakTrapdoorBlock'
+import { SlabBlock } from './SlabBlock'
+import { StairBlock } from './StairBlock'
+import { TorchBlock } from './TorchBlock'
 
 // ==========================================
 // 基础 / 地形
@@ -226,6 +236,16 @@ export const FERN = registry.register(new FernBlock())
 export const DEAD_BUSH = registry.register(new DeadBushBlock())
 export const OAK_DOOR = registry.register(new OakDoorBlock())
 export const OAK_TRAPDOOR = registry.register(new OakTrapdoorBlock())
+export const STONE_SLAB = registry.register(new SlabBlock({
+    name: 'stone_slab', texTop: 'stone_slab_top', texSide: 'stone_slab_side', texBottom: 'stone_slab_top', hardness: 2,
+}))
+export const OAK_SLAB = registry.register(new SlabBlock({
+    name: 'oak_slab', texTop: 'planks_oak', texSide: 'planks_oak', texBottom: 'planks_oak', sound: 'wood', hardness: 2,
+}))
+export const OAK_STAIRS = registry.register(new StairBlock({
+    name: 'oak_stairs', texTop: 'planks_oak', texSide: 'planks_oak', texBottom: 'planks_oak', sound: 'wood', hardness: 2,
+}))
+export const TORCH = registry.register(new TorchBlock())
 export const GLOWSTONE = registry.register(new CubeBlock({
     name: 'glowstone', texTop: 'glowstone', texSide: 'glowstone', texBottom: 'glowstone',
     sound: 'stone', breakSound: 'glass', hardness: 0.3, lightEmission: 15,

@@ -83,7 +83,7 @@ export class VoxelLighting {
             const x = cell % SIZE, y = Math.floor(cell / SIZE) % SIZE, z = Math.floor(cell / AREA)
             const block = registry.get(chunk.get(x, y, z))
             let sky = 0, emitted = block?.lightEmission ?? 0
-            if (!block?.opaque) {
+            if (!block?.blocksLight(chunk.getBlockData(x, y, z))) {
                 for (const [dx, dy, dz] of DIRECTIONS) {
                     const nx = x + dx, ny = y + dy, nz = z + dz
                     const other = this.at(chunk, nx, ny, nz)

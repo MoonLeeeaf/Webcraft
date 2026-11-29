@@ -133,7 +133,7 @@ export class World {
                 for (let x = minX; x <= maxX; x++) {
                     const block = registry.get(this.getBlock(x, y, z))
                     if (!block) continue
-                    const blockBoxes = block.getCollisionBoxes(x, y, z, this.getBlockData(x, y, z))
+                    const blockBoxes = block.getCollisionBoxes(x, y, z, this.getBlockData(x, y, z), this)
                     for (const blockBox of blockBoxes) boxes.push(blockBox)
                 }
             }
@@ -161,13 +161,18 @@ export class World {
         if (oldId === id && oldData === data) return false
 
         c.set(lx, ly, lz, id, data)
-        if (oldId !== id) this.lighting.changed(c, lx, ly, lz)
+        if (oldId !== id || registry.get(id)!.blocksLight(oldData) !== registry.get(id)!.blocksLight(data)) {
+            this.lighting.changed(c, lx, ly, lz)
+        }
         this.unsavedChunks.add(this.key(cx, cy, cz))
 
         // 【关键】把当前区块（以及接壤的邻居）标脏
         this.markDirtyAt(wx, wy, wz)
 
-        if (oldId === id) return true
+        if (oldId === id) {
+            this.notifyNeighbors(wx, wy, wz)
+            return true
+        }
 
         if (cause === 'rollback') {
             // 记下位置，外层那次放置要靠它知道“没放成”

@@ -1,42 +1,9 @@
-import { type BlockBox, type BlockWorld, type BlockAxis, type PlacementContext, localToWorld } from './Block'
-import { CubeBlock } from './CubeBlock'
+import type { BlockWorld, BlockAxis, PlacementContext } from './Block'
 import { registry } from '../BlockRegistry'
+import { facing } from './placement'
+import { WoodenPanel, PANELS, OPEN, UPPER } from './WoodenPanel'
 
-const T = 3 / 16
-const OPEN = 4
-const UPPER = 8
 const HINGE = 16
-
-// The panel lies at the indicated edge: north, east, south, west.
-const PANELS: readonly BlockBox[] = [
-    { x0: 0, y0: 0, z0: 0, x1: 1, y1: 1, z1: T },
-    { x0: 1 - T, y0: 0, z0: 0, x1: 1, y1: 1, z1: 1 },
-    { x0: 0, y0: 0, z0: 1 - T, x1: 1, y1: 1, z1: 1 },
-    { x0: 0, y0: 0, z0: 0, x1: T, y1: 1, z1: 1 },
-]
-const LOWER_PANEL = { x0: 0, y0: 0, z0: 0, x1: 1, y1: T, z1: 1 }
-const UPPER_PANEL = { ...LOWER_PANEL, y0: 1 - T, y1: 1 }
-
-function facing(x: number, z: number) {
-    return Math.abs(x) > Math.abs(z) ? (x > 0 ? 1 : 3) : (z > 0 ? 2 : 0)
-}
-
-abstract class WoodenPanel extends CubeBlock {
-    renderType = 'CUSTOM' as const
-
-    constructor(name: string, texture: string, topTexture = texture) {
-        super({ name, texSide: texture, texBottom: texture, texTop: topTexture,
-            material: { alphaTest: 0.5 }, opaque: false, sound: 'wood', hardness: 3 })
-    }
-
-    getCollisionBoxes(x: number, y: number, z: number, data = 0) {
-        return localToWorld(this.getModelBoxes(data), x, y, z)
-    }
-
-    getSelectionBoxes(x: number, y: number, z: number, data = 0) {
-        return this.getCollisionBoxes(x, y, z, data)
-    }
-}
 
 export class OakDoorBlock extends WoodenPanel {
     constructor() { super('oak_door', 'door_wood_lower', 'door_wood_upper') }
@@ -110,26 +77,5 @@ export class OakDoorBlock extends WoodenPanel {
         world.setBlock(x, y, z, this.id, 'silent', data ^ OPEN)
         world.setBlock(x, otherY, z, this.id, 'silent', (data ^ OPEN ^ UPPER))
         return data & OPEN ? 'doorClose' as const : 'doorOpen' as const
-    }
-}
-
-export class OakTrapdoorBlock extends WoodenPanel {
-    constructor() { super('oak_trapdoor', 'trapdoor') }
-
-    isValidData(data: number) { return Number.isInteger(data) && data >= 0 && data < 16 }
-
-    getPlacementStates({ normal, direction, hitY }: PlacementContext) {
-        const edge = normal.y ? facing(direction.x, direction.z) : facing(-normal.x, -normal.z)
-        return [edge | ((normal.y < 0 || (!normal.y && hitY > 0.5)) ? UPPER : 0)]
-    }
-
-    getModelBoxes(data: number) {
-        return [data & OPEN ? PANELS[data & 3] : data & UPPER ? UPPER_PANEL : LOWER_PANEL]
-    }
-
-    use(world: BlockWorld, x: number, y: number, z: number) {
-        const data = world.getBlockData(x, y, z)
-        if (!world.setBlock(x, y, z, this.id, 'silent', data ^ OPEN)) return false
-        return data & OPEN ? 'trapdoorClose' as const : 'trapdoorOpen' as const
     }
 }
