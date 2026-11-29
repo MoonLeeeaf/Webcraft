@@ -1,4 +1,4 @@
-import { CHUNK_LAYERS, CHUNK_SIZE, WORLD_HEIGHT } from '@/config/constants'
+import { CHUNK_LAYERS, CHUNK_SIZE, VOID_FLOOR_Y, WORLD_HEIGHT } from '@/config/constants'
 import { Chunk } from '@/world/Chunk'
 import { AABB } from '@/world/phys'
 import { registry } from './BlockRegistry'
@@ -16,6 +16,7 @@ export interface BlockChange {
 }
 
 export class World {
+    readonly floorY = VOID_FLOOR_Y
     private chunks = new Map<string, Chunk>()
     private unsavedChunks = new Set<string>()
     private pendingChunks = new Map<string, PackedChunk>()

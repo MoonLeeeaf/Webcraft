@@ -9,6 +9,8 @@ import { AABB } from './AABB'
 
 /** 碰撞查询所需的最小世界接口（`World` 已实现） */
 export interface CollisionWorld {
+    /** Optional invisible floor for entities, independent of block storage. */
+    readonly floorY?: number
     /** 返回与给定 AABB 重叠（外扩一格）的所有实心方块碰撞箱 */
     getCollisionBoxes(box: AABB): AABB[]
 }
@@ -36,8 +38,6 @@ export function moveAABB(
     dy: number,
     dz: number,
 ): MoveResult {
-    let onGround = false
-
     // Y：向下被挡视为落地，向上被挡清零垂直速度
     let moveY = dy
     if (moveY !== 0) {
@@ -46,8 +46,17 @@ export function moveAABB(
             moveY = block.clipYCollide(box, moveY)
         }
         box.move(0, moveY, 0)
-        if (dy < 0 && moveY !== dy) onGround = true
     }
+
+    // Also recover entities loaded from saves that already fell below the floor.
+    const floorY = world.floorY
+    const hitFloor = floorY !== undefined && dy < 0 && box.y0 <= floorY
+    if (floorY !== undefined && box.y0 < floorY) {
+        const correction = floorY - box.y0
+        box.move(0, correction, 0)
+        moveY += correction
+    }
+    const blockedY = moveY !== dy || hitFloor
 
     let moveX = dx
     if (moveX !== 0) {
@@ -72,8 +81,8 @@ export function moveAABB(
         dy: moveY,
         dz: moveZ,
         blockedX: moveX !== dx,
-        blockedY: moveY !== dy,
+        blockedY,
         blockedZ: moveZ !== dz,
-        onGround,
+        onGround: dy < 0 && blockedY,
     }
 }
