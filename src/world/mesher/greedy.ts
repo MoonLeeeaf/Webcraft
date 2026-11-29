@@ -3,6 +3,7 @@ import { CHUNK_SIZE } from '@/config/constants'
 import { registry } from '@/world/BlockRegistry'
 import { Chunk } from '@/world/Chunk'
 import { World } from '@/world/World'
+import type { BlockAxis } from '@/world/blocks/Block'
 
 const FACE_LIGHT: Record<string, number> = {
     '1,0,0': 0.85, '-1,0,0': 0.85,  // 左右侧面
@@ -16,7 +17,7 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
     }>()
 
     const pos = [0, 0, 0]
-    const mask = new Int32Array(CHUNK_SIZE * CHUNK_SIZE)
+    const mask = new Float64Array(CHUNK_SIZE * CHUNK_SIZE) // exact 32-bit ID + 8-bit data
     const baseX = chunk.cx * CHUNK_SIZE
     const baseY = chunk.cy * CHUNK_SIZE
     const baseZ = chunk.cz * CHUNK_SIZE
@@ -92,7 +93,7 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
     // ==========================================
     // 阶段 2：Greedy Meshing (仅处理 CUBE 标准方块)
     // ==========================================
-    for (let d = 0; d < 3; d++) {
+    for (const d of [0, 1, 2] as const satisfies readonly BlockAxis[]) {
         const u = (d + 1) % 3
         const v = (d + 2) % 3
 
@@ -115,7 +116,7 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                                 if (!registry.isOpaque(neighborId)) {
                                     // 玻璃等 cullSame 方块：和同种方块相邻时不出面，避免内部重叠
                                     if (!(def.cullSame && neighborId === id)) {
-                                        faceType = id
+                                        faceType = id * 256 + chunk.getBlockData(pos[0], pos[1], pos[2])
                                     }
                                 }
                             }
@@ -143,14 +144,10 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                             h++
                         }
 
-                        const def = registry.get(c)!
+                        const def = registry.get(Math.floor(c / 256))!
+                        const blockData = c % 256
 
-                        let face: 'top' | 'bottom' | 'side' = 'side'
-                        if (d === 1) {
-                            face = dir === 1 ? 'top' : 'bottom'
-                        }
-
-                        const matDesc = def.getMaterial(face)
+                        const matDesc = def.getFaceMaterial(d, dir, blockData)
                         const texName = matDesc.key
 
                         if (!groups.has(texName)) {
@@ -194,12 +191,14 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
 
                         const order = dir === 1 ? [v0, v1, v2, v3] : [v0, v3, v2, v1]
                         const uvOrder = dir === 1 ? [uvA, uvB, uvC, uvD] : [uvA, uvD, uvC, uvB]
+                        const swapUV = def.swapsFaceUV(d, blockData)
 
                         for (let k = 0; k < 4; k++) {
                             data.positions.push(order[k][0], order[k][1], order[k][2])
                             data.normals.push(nx[0], nx[1], nx[2])
                             data.colors.push(r, g, b)
-                            data.uvs.push(uvOrder[k][0], uvOrder[k][1])
+                            const [s, t] = uvOrder[k]
+                            data.uvs.push(swapUV ? -t : s, swapUV ? s : t)
                         }
 
                         data.indices.push(

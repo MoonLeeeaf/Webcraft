@@ -98,6 +98,14 @@ export class World {
         return c.get(wx - cx * CHUNK_SIZE, wy - cy * CHUNK_SIZE, wz - cz * CHUNK_SIZE)
     }
 
+    getBlockData(wx: number, wy: number, wz: number): number {
+        if (wy < 0 || wy >= WORLD_HEIGHT) return 0
+        const cx = Math.floor(wx / CHUNK_SIZE)
+        const cy = Math.floor(wy / CHUNK_SIZE)
+        const cz = Math.floor(wz / CHUNK_SIZE)
+        return this.getChunk(cx, cy, cz)?.getBlockData(wx - cx * CHUNK_SIZE, wy - cy * CHUNK_SIZE, wz - cz * CHUNK_SIZE) ?? 0
+    }
+
     /**
      * 收集与 `box` 重叠的方块碰撞箱。
      * 和原版 `getCollidingBoundingBoxes` 一样，坐标范围外扩一格，
@@ -127,8 +135,9 @@ export class World {
         return boxes
     }
 
-    setBlock(wx: number, wy: number, wz: number, id: number, cause: BlockChangeCause = 'auto'): boolean {
+    setBlock(wx: number, wy: number, wz: number, id: number, cause: BlockChangeCause = 'auto', data = 0): boolean {
         if (wy < 0 || wy >= WORLD_HEIGHT) return false
+        if (!Number.isInteger(data) || data < 0 || data > 255 || !registry.get(id)?.isValidData(data)) return false
 
         const cx = Math.floor(wx / CHUNK_SIZE)
         const cy = Math.floor(wy / CHUNK_SIZE)
@@ -142,13 +151,15 @@ export class World {
         if (lx < 0 || lx >= CHUNK_SIZE || lz < 0 || lz >= CHUNK_SIZE) return false
 
         const oldId = c.get(lx, ly, lz)
-        if (oldId === id) return false
+        if (oldId === id && c.getBlockData(lx, ly, lz) === data) return false
 
-        c.set(lx, ly, lz, id)
+        c.set(lx, ly, lz, id, data)
         this.unsavedChunks.add(this.key(cx, cy, cz))
 
         // 【关键】把当前区块（以及接壤的邻居）标脏
         this.markDirtyAt(wx, wy, wz)
+
+        if (oldId === id) return true
 
         if (cause === 'rollback') {
             // 记下位置，外层那次放置要靠它知道“没放成”

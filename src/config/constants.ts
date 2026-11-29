@@ -10,17 +10,3 @@ export const CHUNK_LAYERS = WORLD_HEIGHT / CHUNK_SIZE
 export const TICK_RATE = 20
 export const TICK_MS = 1000 / TICK_RATE
 export const MAX_DT = 250
-
-// 方块 ID
-export const BLOCK = {
-  AIR: 0,
-  STONE: 1,
-  DIRT: 2,
-  GRASS: 3,
-  SAND: 4,
-} as const
-
-// 位掩码（现在还用不上，后面光照/材质扩展会用到）
-export const ID_MASK = 0x1FF
-export const SOLID_BIT = 1 << 13
-export const OPAQUE_BIT = 1 << 14

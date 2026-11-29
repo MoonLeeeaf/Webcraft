@@ -6,6 +6,7 @@ const VOLUME = CHUNK_SIZE ** 3
 
 export interface PackedChunk {
     palette: string[]
+    states?: number[] // parallel to palette; omitted for all-default states
     encoding: 'raw' | 'rle'
     bytes: Uint8Array<ArrayBuffer>
 }
@@ -20,21 +21,25 @@ export function parseChunkKey(key: string): [number, number, number] {
 
 /** Only the 16³ interior is saved. X is the fast axis, then Y, then Z. */
 export function packChunk(chunk: Chunk): PackedChunk {
-    if (chunk.isEmpty) return { palette: [registry.get(0)!.name], encoding: 'rle', bytes: new Uint8Array([0, VOLUME & 255, VOLUME >> 8]) }
+    if (chunk.isEmpty) return { palette: ['minecraft:air'], encoding: 'rle', bytes: new Uint8Array([0, VOLUME & 255, VOLUME >> 8]) }
     const palette: string[] = []
+    const states: number[] = []
     const indices = new Map<number, number>()
     const values = new Uint16Array(VOLUME)
     let runs = 0
     let i = 0
     for (let z = 0; z < CHUNK_SIZE; z++) for (let y = 0; y < CHUNK_SIZE; y++) for (let x = 0; x < CHUNK_SIZE; x++) {
         const id = chunk.get(x, y, z)
-        let index = indices.get(id)
+        const state = chunk.getBlockData(x, y, z)
+        const key = id * 256 + state
+        let index = indices.get(key)
         if (index === undefined) {
             const block = registry.get(id)
-            if (!block) throw new Error(`Unknown block ID: ${id}`)
+            if (!block?.isValidData(state)) throw new Error(`Invalid block state: ${id}/${state}`)
             index = palette.length
-            indices.set(id, index)
-            palette.push(block.name)
+            indices.set(key, index)
+            palette.push(block.key)
+            states.push(state)
         }
         if (i === 0 || values[i - 1] !== index) runs++
         values[i++] = index
@@ -56,15 +61,21 @@ export function packChunk(chunk: Chunk): PackedChunk {
         }
         start = end
     }
-    return { palette, encoding: useRuns ? 'rle' : 'raw', bytes }
+    return { palette, ...(states.some(Boolean) ? { states } : {}), encoding: useRuns ? 'rle' : 'raw', bytes }
 }
 
 /** Validates the encoded data even if only checking an import, without allocating a chunk. */
-export function unpackChunk({ palette, encoding, bytes }: PackedChunk, chunk?: Chunk) {
-    if (palette.length === 0 || palette.length > VOLUME || new Set(palette).size !== palette.length) throw new Error('Invalid chunk palette.')
-    const ids = palette.map(name => {
+export function unpackChunk({ palette, states, encoding, bytes }: PackedChunk, chunk?: Chunk) {
+    if (palette.length === 0 || palette.length > VOLUME || (states && states.length !== palette.length)) throw new Error('Invalid chunk palette.')
+    const keys = new Set<number>()
+    const ids = palette.map((name, index) => {
         const block = registry.getByName(name)
         if (!block) throw new Error(`Unknown block in backup: ${name}`)
+        const state = states ? states[index] : 0
+        if (!Number.isInteger(state) || state < 0 || state > 255 || !block.isValidData(state)) throw new Error('Invalid block state.')
+        const key = block.id * 256 + state
+        if (keys.has(key)) throw new Error('Duplicate block state in palette.')
+        keys.add(key)
         return block.id
     })
     const width = palette.length <= 256 ? 1 : 2
@@ -77,7 +88,7 @@ export function unpackChunk({ palette, encoding, bytes }: PackedChunk, chunk?: C
         if (index >= ids.length || !count || i + count > VOLUME) throw new Error('Invalid chunk data.')
         const end = i + count
         if (chunk && ids[index] !== 0) {
-            for (; i < end; i++) chunk.set(i % CHUNK_SIZE, Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE, Math.floor(i / CHUNK_SIZE ** 2), ids[index])
+            for (; i < end; i++) chunk.set(i % CHUNK_SIZE, Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE, Math.floor(i / CHUNK_SIZE ** 2), ids[index], states?.[index] ?? 0)
         }
         i = end
     }

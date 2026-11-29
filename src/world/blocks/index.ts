@@ -49,7 +49,7 @@ import { DeadBushBlock } from './DeadBushBlock'
 
 // ==========================================
 // 基础 / 地形
-// 注意：前 9 个 ID 保持与旧版本一致（0~8），避免存档/调试数据错位
+// 方块 ID 由命名空间和名称决定，注册顺序不影响 ID。
 // ==========================================
 
 export const AIR = registry.register(new AirBlock())

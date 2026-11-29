@@ -256,7 +256,10 @@ export class GameScene extends Scene {
             const py = hit.y + normal.y
             const pz = hit.z + normal.z
             if (!this.intersectsPlayer(px, py, pz)) {
-                this.world.setBlock(px, py, pz, this.hud.getSelectedBlock(), 'player-place')
+                const selected = this.hud.getSelectedBlock()
+                const axis = normal.x !== 0 ? 0 : normal.z !== 0 ? 2 : 1
+                const data = registry.get(selected)?.getPlacementData(axis) ?? 0
+                this.world.setBlock(px, py, pz, selected, 'player-place', data)
             }
         }
     }

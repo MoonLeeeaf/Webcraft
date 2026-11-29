@@ -1,7 +1,9 @@
 import { CHUNK_SIZE, CHUNK_PADDED } from '@/config/constants';
 
 export class Chunk {
-    readonly data: Uint16Array;
+    readonly data: Uint32Array;
+    // Optional per-cell state; most chunks contain only default states.
+    private blockData?: Uint8Array;
     readonly cx: number;
     readonly cy: number;
     readonly cz: number;
@@ -10,7 +12,7 @@ export class Chunk {
     private nonAirCount = 0;
 
     constructor(cx: number, cy: number, cz: number) {
-        this.data = new Uint16Array(CHUNK_PADDED ** 3);
+        this.data = new Uint32Array(CHUNK_PADDED ** 3);
         this.cx = cx;
         this.cy = cy;
         this.cz = cz;
@@ -38,13 +40,19 @@ export class Chunk {
         return this.data[this.idx(x, y, z)];
     }
 
+    getBlockData(x: number, y: number, z: number): number {
+        return this.blockData?.[this.idx(x, y, z)] ?? 0;
+    }
+
     /** 写方块。只允许 [0, CHUNK_SIZE) 内写，padding 由外部维护 */
-    set(x: number, y: number, z: number, id: number): void {
+    set(x: number, y: number, z: number, id: number, data = 0): void {
         if (x < 0 || x >= CHUNK_SIZE
             || y < 0 || y >= CHUNK_SIZE
             || z < 0 || z >= CHUNK_SIZE) return;
 
         const i = this.idx(x, y, z);
+        if (data !== 0) (this.blockData ??= new Uint8Array(this.data.length))[i] = data;
+        else if (this.blockData) this.blockData[i] = 0;
         const old = this.data[i];
         if (old === id) return;
 

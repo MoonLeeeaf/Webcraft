@@ -1,8 +1,5 @@
 import type { WorldOptions } from '@/world/WorldOptions'
-import { CHUNK_SIZE, WORLD_HEIGHT } from '@/config/constants'
-import { Chunk } from '@/world/Chunk'
-import { TerrainGenerator } from '@/world/generator/TerrainGenerator'
-import { packChunk, type PackedChunk } from './ChunkCodec'
+import type { PackedChunk } from './ChunkCodec'
 
 export interface SaveData {
     seed: number
@@ -66,33 +63,6 @@ export class SaveManager {
                 for (const id of ['legacy_world', 'world_slot_1']) {
                     worlds.delete(id)
                     saves.delete(id)
-                }
-                // Named worlds from v2 only have edits. Materialize those sections while the old generator is still available.
-                const requestCursor = saves.openCursor()
-                requestCursor.onsuccess = () => {
-                    const cursor = requestCursor.result
-                    if (!cursor) return
-                    const { changedBlocks, ...data } = cursor.value as SaveData & { changedBlocks?: Record<string, number> }
-                    if (changedBlocks) {
-                        const generator = new TerrainGenerator(data.seed)
-                        const edited = new Map<string, Chunk>()
-                        for (const [pos, block] of Object.entries(changedBlocks)) {
-                            const [x, y, z] = pos.split(',').map(Number)
-                            if (![x, y, z].every(Number.isSafeInteger) || y < 0 || y >= WORLD_HEIGHT) continue
-                            const [cx, cy, cz] = [x, y, z].map(n => Math.floor(n / CHUNK_SIZE))
-                            const key = `${cx},${cy},${cz}`
-                            let chunk = edited.get(key)
-                            if (!chunk) {
-                                chunk = new Chunk(cx, cy, cz)
-                                generator.fillChunk(chunk)
-                                edited.set(key, chunk)
-                            }
-                            chunk.set(x - cx * CHUNK_SIZE, y - cy * CHUNK_SIZE, z - cz * CHUNK_SIZE, block)
-                        }
-                        for (const [key, chunk] of edited) chunks.add({ worldId: cursor.primaryKey, key, chunk: packChunk(chunk) })
-                        cursor.update(data)
-                    }
-                    cursor.continue()
                 }
             }
             request.onsuccess = () => {

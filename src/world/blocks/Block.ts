@@ -3,6 +3,7 @@ import type { DigSoundGroup } from '@/audio/SoundGroup'
 import { AABB } from '@/world/phys'
 
 export type FaceType = 'top' | 'bottom' | 'side'
+export type BlockAxis = 0 | 1 | 2 // X, Y, Z
 export type RenderType = 'CUBE' | 'CROSS' | 'CUSTOM'
 
 /**
@@ -58,7 +59,8 @@ export interface BlockOptions {
 // 引入 World 的类型（暂时用 any 避免循环依赖，或者你从 world 导入）
 export interface BlockWorld {
     getBlock(x: number, y: number, z: number): number
-    setBlock(x: number, y: number, z: number, id: number, cause?: BlockChangeCause): boolean
+    getBlockData(x: number, y: number, z: number): number
+    setBlock(x: number, y: number, z: number, id: number, cause?: BlockChangeCause, data?: number): boolean
 }
 
 /**
@@ -72,7 +74,8 @@ export type BlockChangeCause = 'player-break' | 'player-place' | 'auto' | 'silen
 
 export abstract class Block {
     id = -1
-    name: string
+    readonly name: string
+    readonly key: string
     opaque: boolean
     solid: boolean
     renderType: RenderType = 'CUBE'
@@ -91,6 +94,7 @@ export abstract class Block {
 
     constructor(options: BlockOptions) {
         this.name = options.name
+        this.key = this.name.includes(':') ? this.name : `minecraft:${this.name}`
         this.opaque = options.opaque ?? true
         this.solid = options.solid ?? true
         this.sound = options.sound ?? 'stone'
@@ -101,6 +105,22 @@ export abstract class Block {
     }
 
     abstract getMaterial(face: FaceType): MaterialDesc
+
+    getPlacementData(_axis: BlockAxis): number {
+        return 0
+    }
+
+    isValidData(data: number): boolean {
+        return data === 0
+    }
+
+    getFaceMaterial(axis: BlockAxis, direction: number, _data: number): MaterialDesc {
+        return this.getMaterial(axis === 1 ? (direction > 0 ? 'top' : 'bottom') : 'side')
+    }
+
+    swapsFaceUV(_axis: BlockAxis, _data: number): boolean {
+        return false
+    }
 
     /**
      * 返回方块在世界坐标中的碰撞箱。

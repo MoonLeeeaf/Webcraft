@@ -3,7 +3,7 @@ import { parseChunkKey, unpackChunk, type PackedChunk } from './ChunkCodec'
 import { SaveManager, type SaveData, type WorldBackup } from './SaveManager'
 
 const FORMAT = 'webcraft-world-backup'
-const VERSION = 1
+const VERSION = 2
 const MAX_JSON_BYTES = 256 * 1024 * 1024
 const MAX_CHUNK_BYTES = CHUNK_SIZE ** 3 * 4
 
@@ -13,8 +13,8 @@ export async function exportBackup(id?: string): Promise<Blob> {
     const json = new Blob([JSON.stringify({
         format: FORMAT, version: VERSION, chunkSize: CHUNK_SIZE,
         worlds: worlds.map(({ name, data, chunks }) => ({ name, data,
-            chunks: Array.from(chunks, ([key, { palette, encoding, bytes }]) => ({
-                key, palette, encoding, bytes: btoa(String.fromCharCode(...bytes)),
+            chunks: Array.from(chunks, ([key, { palette, states, encoding, bytes }]) => ({
+                key, palette, states, encoding, bytes: btoa(String.fromCharCode(...bytes)),
             })),
         })),
     })])
@@ -66,7 +66,7 @@ function finite(value: unknown): number {
 
 function validateBackup(input: unknown): WorldBackup[] {
     const { format, version, chunkSize, worlds } = record(input)
-    if (format !== FORMAT || version !== VERSION || chunkSize !== CHUNK_SIZE || !Array.isArray(worlds) || !worlds.length) {
+    if (format !== FORMAT || (version !== 1 && version !== VERSION) || chunkSize !== CHUNK_SIZE || !Array.isArray(worlds) || !worlds.length) {
         throw new Error('Unsupported backup version.')
     }
     return worlds.map(entry => {
@@ -87,14 +87,15 @@ function validateBackup(input: unknown): WorldBackup[] {
         }
         const chunks = new Map<string, PackedChunk>()
         for (const section of sections) {
-            const { key, encoding, palette, bytes } = record(section)
+            const { key, encoding, palette, states, bytes } = record(section)
             if (typeof key !== 'string' || chunks.has(key) || (encoding !== 'rle' && encoding !== 'raw') ||
                 !Array.isArray(palette) || palette.length > CHUNK_SIZE ** 3 || palette.some(name => typeof name !== 'string') ||
+                (states !== undefined && (version === 1 || !Array.isArray(states) || states.length !== palette.length)) ||
                 typeof bytes !== 'string' || bytes.length > Math.ceil(MAX_CHUNK_BYTES / 3) * 4) {
                 throw new Error('Invalid chunk entry.')
             }
             parseChunkKey(key)
-            const chunk: PackedChunk = { encoding, palette, bytes: Uint8Array.from(atob(bytes), char => char.charCodeAt(0)) }
+            const chunk: PackedChunk = { encoding, palette, ...(states === undefined ? {} : { states }), bytes: Uint8Array.from(atob(bytes), char => char.charCodeAt(0)) }
             unpackChunk(chunk)
             chunks.set(key, chunk)
         }
