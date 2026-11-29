@@ -23,7 +23,7 @@ const BUFFER_FOV = 120
 /** 原版显示时只采样缓冲中间 240/256（留出边缘余量，避免模糊把边界带进画面） */
 const CROP = 240 / 256
 
-/** 原版 panoramaTimer 每 tick +1，20 tick/s；旋转 0.1°/tick = 2°/s */
+/** 原版 drawScreen 累加 partialTicks；这里按 20 tick/s 换算经过的时间。 */
 const TICKS_PER_SECOND = 20
 const YAW_PER_TICK = 0.1
 
@@ -150,9 +150,9 @@ export class PanoramaBackground {
     private updateCamera() {
         const timer = this.time * TICKS_PER_SECOND
 
-        // 原版：先 rotate(180°, X) + rotate(90°, Z) 立正，再 rotate(-timer·0.1, Y)；
-        // 这里把基准朝向并进 CubeTexture 的面顺序，直接让相机从 180° 开始转。
-        const yaw = 180 + timer * YAW_PER_TICK
+        // 原版对天空盒施加 -timer·0.1° 的 Y 旋转。换算成相机旋转后，
+        // 还要计入 three.js 对文件 CubeTexture 采样时的 X 翻转：中心应从 0 转向 1。
+        const yaw = 180 - timer * YAW_PER_TICK
         const pitch = PITCH_BASE + PITCH_SWING * Math.sin(timer / PITCH_PERIOD_DIVISOR)
 
         this.camera.rotation.set(
