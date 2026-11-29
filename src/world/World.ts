@@ -5,6 +5,8 @@ import { registry } from './BlockRegistry'
 import type { BlockChangeCause } from './blocks/Block'
 import { packChunk, type PackedChunk } from '@/save/ChunkCodec'
 import { VoxelLighting } from './VoxelLighting'
+import { LiquidSimulation } from './LiquidSimulation'
+import { LiquidBlock } from './blocks/LiquidBlock'
 
 export interface BlockChange {
     x: number
@@ -24,6 +26,7 @@ export class World {
     // 【新增】记录所有被修改过、需要重建网格的区块 key
     public dirtyChunks = new Set<string>()
     readonly lighting = new VoxelLighting(this)
+    readonly liquids = new LiquidSimulation(this)
 
     /**
      * 方块变化后的回调（包含连锁反应产生的变化）。
@@ -55,13 +58,17 @@ export class World {
         this.captureChunk(key)
         const chunk = this.chunks.get(key)
         this.chunks.delete(key)
-        if (chunk) this.lighting.remove(chunk)
+        if (chunk) {
+            this.lighting.remove(chunk)
+            this.liquids.remove(chunk)
+        }
     }
 
     installChunk(chunk: Chunk, generated: boolean) {
         const key = this.key(chunk.cx, chunk.cy, chunk.cz)
         this.chunks.set(key, chunk)
         this.lighting.install(chunk)
+        this.liquids.install(chunk)
         if (generated) this.unsavedChunks.add(key)
     }
 
@@ -102,6 +109,17 @@ export class World {
         const c = this.chunks.get(this.key(cx, cy, cz))
         if (!c) return 0
         return c.get(wx - cx * CHUNK_SIZE, wy - cy * CHUNK_SIZE, wz - cz * CHUNK_SIZE)
+    }
+
+    isBlockLoaded(x: number, y: number, z: number): boolean {
+        return y >= 0 && y < WORLD_HEIGHT && !!this.getChunk(Math.floor(x / CHUNK_SIZE), Math.floor(y / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE))
+    }
+
+    getLiquidAt(x: number, y: number, z: number): LiquidBlock | undefined {
+        const bx = Math.floor(x), by = Math.floor(y), bz = Math.floor(z)
+        const id = this.getBlock(bx, by, bz)
+        const block = registry.get(id)
+        if (block instanceof LiquidBlock && y - by < block.getHeight(this.getBlockData(bx, by, bz), this.getBlock(bx, by + 1, bz) === id)) return block
     }
 
     getBlockData(wx: number, wy: number, wz: number): number {
@@ -161,6 +179,7 @@ export class World {
         if (oldId === id && oldData === data) return false
 
         c.set(lx, ly, lz, id, data)
+        this.liquids.changed(wx, wy, wz)
         if (oldId !== id || registry.get(id)!.blocksLight(oldData) !== registry.get(id)!.blocksLight(data)) {
             this.lighting.changed(c, lx, ly, lz)
         }

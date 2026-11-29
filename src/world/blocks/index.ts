@@ -61,6 +61,8 @@ import { TorchBlock } from './TorchBlock'
 import { OakFenceBlock } from './OakFenceBlock'
 import { OakFenceGateBlock } from './OakFenceGateBlock'
 import { GlassPaneBlock } from './GlassPaneBlock'
+import { WaterBlock } from './WaterBlock'
+import { LavaBlock } from './LavaBlock'
 
 // ==========================================
 // 基础 / 地形
@@ -252,6 +254,8 @@ export const TORCH = registry.register(new TorchBlock())
 export const OAK_FENCE = registry.register(new OakFenceBlock())
 export const OAK_FENCE_GATE = registry.register(new OakFenceGateBlock())
 export const GLASS_PANE = registry.register(new GlassPaneBlock())
+export const WATER = registry.register(new WaterBlock())
+export const LAVA = registry.register(new LavaBlock())
 export const GLOWSTONE = registry.register(new CubeBlock({
     name: 'glowstone', texTop: 'glowstone', texSide: 'glowstone', texBottom: 'glowstone',
     sound: 'stone', breakSound: 'glass', hardness: 0.3, lightEmission: 15,

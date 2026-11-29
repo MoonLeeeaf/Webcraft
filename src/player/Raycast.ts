@@ -1,6 +1,7 @@
 import { World } from '@/world/World'
 import { registry } from '@/world/BlockRegistry'
 import { HitResult, Vec3 } from '@/world/phys'
+import { LiquidBlock } from '@/world/blocks/LiquidBlock'
 
 /**
  * 射线拾取（对应 MCPE 的 `Level::clip` / `Tile::clip`）。
@@ -15,6 +16,7 @@ export function raycast(
     origin: { x: number; y: number; z: number },
     direction: { x: number; y: number; z: number },
     maxDistance = 6,
+    liquidSourceId?: number,
 ): HitResult | null {
     const length = Math.hypot(direction.x, direction.y, direction.z)
     if (length < 1e-8) return null
@@ -59,7 +61,11 @@ export function raycast(
         // id 0 是空气；其余方块都走选取箱（花草等无碰撞方块回退整格）
         if (id !== 0) {
             const block = registry.get(id)
-            for (const box of block?.getSelectionBoxes(ix, iy, iz, world.getBlockData(ix, iy, iz), world) ?? []) {
+            const data = world.getBlockData(ix, iy, iz)
+            const boxes = block instanceof LiquidBlock && id === liquidSourceId && data === 0
+                ? block.getLiquidSelection(ix, iy, iz, data, world)
+                : block?.getSelectionBoxes(ix, iy, iz, data, world) ?? []
+            for (const box of boxes) {
                 const hit = box.clip(from, to)
                 if (!hit.isHit()) continue
 

@@ -198,6 +198,7 @@ export class Player {
      */
     private tickPhysics() {
         const flying = this.isFlying
+        const liquid = !flying && this.world.getLiquidAt(this.position.x, this.position.y + 0.2, this.position.z)
         const wasOnGround = this.onGround
 
         // 1. 水平加速
@@ -206,7 +207,7 @@ export class Player {
 
         if (moving) {
             const length = Math.hypot(forward, right)
-            const accel = flying ? FLY_ACCEL : this.sprinting ? SPRINT_ACCEL : WALK_ACCEL
+            const accel = flying ? FLY_ACCEL : liquid ? 0.02 : this.sprinting ? SPRINT_ACCEL : WALK_ACCEL
             const sinY = Math.sin(this.yaw)
             const cosY = Math.cos(this.yaw)
             this.velocity.x += ((right / length) * cosY - (forward / length) * sinY) * accel
@@ -219,6 +220,9 @@ export class Player {
             if (this.keys['Space'] || this.inputState.jump) up += 1
             if (this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.inputState.down) up -= 1
             this.velocity.y += up * FLY_VERTICAL_ACCEL
+        } else if (liquid) {
+            if (this.keys.Space || this.inputState.jump) this.velocity.y += 0.04
+            this.velocity.y = Math.max(this.velocity.y, -0.2)
         } else {
             if ((this.keys['Space'] || this.inputState.jump) && wasOnGround) {
                 this.velocity.y = JUMP_VELOCITY
@@ -233,18 +237,20 @@ export class Player {
         // 4. 阻尼
         const drag = flying
             ? (moving ? FLY_DRAG : FLY_IDLE_DRAG)
-            : (wasOnGround ? GROUND_DRAG : GROUND_DRAG)
+            : liquid ? (liquid.name === 'water' ? 0.8 : 0.5) : GROUND_DRAG
         this.velocity.x *= drag
         this.velocity.z *= drag
 
         if (flying) {
             this.velocity.y *= FLY_VERTICAL_DRAG
+        } else if (liquid) {
+            this.velocity.y = this.velocity.y * drag - 0.02
         } else {
             this.velocity.y = (this.velocity.y - GRAVITY) * VERTICAL_DRAG
         }
 
         // 5. 摔落距离
-        if (flying) {
+        if (flying || liquid || this.world.getLiquidAt(this.position.x, this.position.y + 0.2, this.position.z)) {
             this.fallDistance = 0
             return
         }

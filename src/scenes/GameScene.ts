@@ -21,6 +21,7 @@ import { gameEvents } from '@/core/EventBus'
 import { registry } from '@/world/BlockRegistry'
 import { SoundManager } from '@/audio/SoundManager'
 import { AIR, STONE, DIRT, GRASS_BLOCK, SAND } from '@/world/blocks'
+import { LiquidBlock } from '@/world/blocks/LiquidBlock'
 import {
     COBBLESTONE, PLANKS_OAK, LOG_OAK, GLASS, WOOL_WHITE,
 } from '@/world/blocks'
@@ -162,6 +163,7 @@ export class GameScene extends Scene {
     tick(dt: number) {
         if (!this.isReady || this.paused) return
         this.tickCount++
+        this.world.liquids.tick()
 
         // Player 的物理常数是「每 tick」口径，Engine 已经按固定 TICK_MS 调用
         if (this.chunkManager.isColumnReady(this.player.position.x, this.player.position.z)) {
@@ -244,12 +246,15 @@ export class GameScene extends Scene {
     private updateHighlight() {
         const camDir = new THREE.Vector3()
         this.renderer.camera.getWorldDirection(camDir)
-        const hit = raycast(this.world, this.renderer.camera.position, camDir, 6)
+        const selected = registry.get(this.hud.getSelectedBlock())
+        const hit = raycast(this.world, this.renderer.camera.position, camDir, 6, selected instanceof LiquidBlock ? selected.id : undefined)
 
         if (hit) {
             this.highlightMesh.visible = true
             const def = registry.get(this.world.getBlock(hit.x, hit.y, hit.z))
-            const boxes = def?.getSelectionBoxes(hit.x, hit.y, hit.z, this.world.getBlockData(hit.x, hit.y, hit.z), this.world)
+            const state = this.world.getBlockData(hit.x, hit.y, hit.z)
+            const boxes = def instanceof LiquidBlock ? def.getLiquidSelection(hit.x, hit.y, hit.z, state, this.world) :
+                def?.getSelectionBoxes(hit.x, hit.y, hit.z, state, this.world)
             const { x, y, z } = hit.pos
             const box = boxes?.find(b => x >= b.x0 - 1e-8 && x <= b.x1 + 1e-8 && y >= b.y0 - 1e-8 && y <= b.y1 + 1e-8 && z >= b.z0 - 1e-8 && z <= b.z1 + 1e-8)
             this.highlightMesh.position.set(box ? (box.x0 + box.x1) / 2 : hit.x + 0.5,
@@ -267,7 +272,9 @@ export class GameScene extends Scene {
 
         const camDir = new THREE.Vector3()
         this.renderer.camera.getWorldDirection(camDir)
-        const hit = raycast(this.world, this.renderer.camera.position, camDir, 6)
+        const selected = registry.get(this.hud.getSelectedBlock())
+        const hit = raycast(this.world, this.renderer.camera.position, camDir, 6,
+            type === 'break' && selected instanceof LiquidBlock ? selected.id : undefined)
         if (!hit) return
 
         if (type === 'break') {
@@ -288,7 +295,6 @@ export class GameScene extends Scene {
             const px = hit.x + normal.x
             const py = hit.y + normal.y
             const pz = hit.z + normal.z
-            const selected = registry.get(this.hud.getSelectedBlock())
             if (!selected || selected.id === AIR) return
             const context = { normal,
                 direction,
@@ -308,8 +314,13 @@ export class GameScene extends Scene {
             if (tryMerge(hit.x, hit.y, hit.z, false) || tryMerge(px, py, pz, true)) return
             const states = selected.getPlacementStates(context)
             if (!states.length) return
-            if (states.some((data, i) => this.world.getBlock(px, py + i, pz) !== AIR ||
-                selected.getCollisionBoxes(px, py + i, pz, data, this.world).some(box => box.intersects(playerBox)))) return
+            if (states.some((data, i) => {
+                const existing = this.world.getBlock(px, py + i, pz)
+                const liquid = registry.get(existing) instanceof LiquidBlock
+                const replaceable = liquid && states.length === 1 && (!(selected instanceof LiquidBlock) || existing === selected.id)
+                return (existing !== AIR && !replaceable) ||
+                    selected.getCollisionBoxes(px, py + i, pz, data, this.world).some(box => box.intersects(playerBox))
+            })) return
             this.world.setBlock(px, py, pz, selected.id, 'player-place', states[0])
         }
     }
@@ -332,7 +343,7 @@ export class GameScene extends Scene {
         // 用方块中心作为音源位置，交给 SoundManager 做距离衰减
         const at = { x: x + 0.5, y: y + 0.5, z: z + 0.5 }
 
-        if (oldId !== 0) {
+        if (oldId !== AIR && !(registry.get(oldId) instanceof LiquidBlock)) {
             const oldBlock = registry.get(oldId)
             if (oldBlock) {
                 this.sounds.playBlockBreak(oldBlock.breakSound, at)

@@ -5,6 +5,7 @@ import { Chunk } from '@/world/Chunk'
 import { World } from '@/world/World'
 import type { BlockAxis, BlockBox } from '@/world/blocks/Block'
 import { lightBrightness } from '@/world/VoxelLighting'
+import { LiquidBlock } from '@/world/blocks/LiquidBlock'
 
 const FACE_LIGHT: Record<string, number> = {
     '1,0,0': 0.85, '-1,0,0': 0.85,  // 左右侧面
@@ -67,6 +68,18 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                             const normal = [0, 0, 0]
                             normal[axis] = dir
                             let faceSample = sample
+                            let lowerSide = min[1]
+                            if (def instanceof LiquidBlock) {
+                                const nx = x + normal[0], ny = y + normal[1], nz = z + normal[2]
+                                const neighbor = getBlockGlobal(nx, ny, nz)
+                                if ((axis !== 1 || dir < 0 || plane === 1) && isOpaqueAt(neighbor, nx, ny, nz)) continue
+                                if (neighbor === id) {
+                                    if (axis === 1) continue
+                                    const neighborHeight = def.getHeight(world.getBlockData(baseX + nx, baseY + ny, baseZ + nz), getBlockGlobal(nx, ny + 1, nz) === id)
+                                    if (neighborHeight >= max[1]) continue
+                                    lowerSide = neighborHeight
+                                }
+                            }
                             // A full custom block (e.g. a double slab) is dark inside.
                             // Its exposed faces use the light outside, just like cube faces.
                             if ((opaque || def.cullSame) && plane === (dir > 0 ? 1 : 0)) {
@@ -90,6 +103,7 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                                 p[axis] = dir > 0 ? max[axis] : min[axis]
                                 p[u] = s ? max[u] : min[u]
                                 p[v] = t ? max[v] : min[v]
+                                if (axis !== 1) p[1] = Math.max(lowerSide, p[1])
                                 group.uvs.push(...def.getModelUV(axis, dir, state, p[0], p[1], p[2]))
                                 def.transformModelVertex(state, p)
                                 group.positions.push(x + p[0], y + p[1], z + p[2])
