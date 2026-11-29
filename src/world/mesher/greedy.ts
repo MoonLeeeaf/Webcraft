@@ -41,6 +41,37 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                 if (id === 0) continue
 
                 const def = registry.get(id)
+                if (def?.renderType === 'CUSTOM') {
+                    const state = chunk.getBlockData(x, y, z)
+                    const sample = world.lighting.sample(baseX + x, baseY + y, baseZ + z)
+                    for (const box of def.getModelBoxes(state)) {
+                        const min = [box.x0, box.y0, box.z0], max = [box.x1, box.y1, box.z1]
+                        for (const axis of [0, 1, 2] as const) for (const dir of [-1, 1]) {
+                            const u = (axis + 1) % 3, v = (axis + 2) % 3
+                            const material = def.getFaceMaterial(axis, dir, state).key
+                            if (!groups.has(material)) groups.set(material, { positions: [], normals: [], colors: [], uvs: [], indices: [], vertCount: 0 })
+                            const group = groups.get(material)!
+                            const normal = [0, 0, 0]
+                            normal[axis] = dir
+                            const light = lightBrightness(sample, FACE_LIGHT[normal.join(',')], def.lightEmission)
+                            const corners = dir > 0 ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0, 0], [0, 1], [1, 1], [1, 0]]
+                            for (const [s, t] of corners) {
+                                const p = min.slice()
+                                p[axis] = dir > 0 ? max[axis] : min[axis]
+                                p[u] = s ? max[u] : min[u]
+                                p[v] = t ? max[v] : min[v]
+                                group.positions.push(x + p[0], y + p[1], z + p[2])
+                                group.normals.push(...normal)
+                                group.colors.push(light, light, light)
+                                group.uvs.push(...def.getModelUV(axis, dir, state, p[0], p[1], p[2]))
+                            }
+                            const n = group.vertCount
+                            group.indices.push(n, n + 1, n + 2, n, n + 2, n + 3)
+                            group.vertCount += 4
+                        }
+                    }
+                    continue
+                }
                 if (def && def.renderType === 'CROSS') {
                     // 获取材质 key，十字面通常全用同一张贴图
                     const matDesc = def.getMaterial('side')

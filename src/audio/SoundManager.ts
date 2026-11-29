@@ -1,7 +1,7 @@
 import { DIG_SOUND_GROUPS, DIG_SOUND_GROUP_NAMES, DigSoundGroup } from './SoundGroup'
 import {
-    UI_SOUNDS, PLAYER_SOUNDS,
-    UiSoundName, OneShotSoundName,
+    UI_SOUNDS, PLAYER_SOUNDS, BLOCK_SOUNDS,
+    UiSoundName, OneShotSoundName, BlockSoundName,
 } from '@/config/assets'
 
 export interface SoundPosition {
@@ -31,8 +31,7 @@ export class SoundManager {
     private master: GainNode | null = null
     private buffers = new Map<DigSoundGroup, AudioBuffer[]>()
     private oneShotBuffers = new Map<OneShotSoundName, AudioBuffer>()
-    /** 一次性音效的路径表：界面 + 玩家 */
-    private readonly oneShotPaths = { ...UI_SOUNDS, ...PLAYER_SOUNDS }
+    private readonly oneShotPaths = { ...UI_SOUNDS, ...PLAYER_SOUNDS, ...BLOCK_SOUNDS }
     private preloading: Promise<void> | null = null
     private lastVariant = new Map<DigSoundGroup, number>()
     private listenerProvider: (() => SoundPosition) | null = null
@@ -74,6 +73,11 @@ export class SoundManager {
     /** 播放界面音效（菜单按钮等），不参与距离衰减 */
     public playUi(name: UiSoundName) {
         this.playOneShot(name)
+    }
+
+    public playBlockSound(name: BlockSoundName, position: SoundPosition) {
+        const volume = this.attenuationAt(position)
+        if (volume > 0) this.playOneShot(name, volume)
     }
 
     /**

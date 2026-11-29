@@ -44,9 +44,10 @@ export class ItemIconCache {
                 alphaTest: source.alphaTest, transparent: source.transparent, depthWrite: source.depthWrite })
         }
         const side = makeMaterial('side')
-        const materials = block.renderType === 'CROSS' ? [side] : [side, makeMaterial('top'), makeMaterial('bottom')]
+        const flat = block.renderType === 'CROSS' || block.renderType === 'CUSTOM'
+        const materials = flat ? [side] : [side, makeMaterial('top'), makeMaterial('bottom')]
 
-        if (block.renderType === 'CROSS') {
+        if (flat) {
             geo = new THREE.PlaneGeometry(1.6, 1.6)
             this.iconCamera.position.set(0, 0, 3)
             this.iconCamera.rotation.set(0, 0, 0)

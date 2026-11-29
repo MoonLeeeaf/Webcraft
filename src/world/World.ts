@@ -132,7 +132,7 @@ export class World {
                 for (let x = minX; x <= maxX; x++) {
                     const block = registry.get(this.getBlock(x, y, z))
                     if (!block) continue
-                    const blockBoxes = block.getCollisionBoxes(x, y, z)
+                    const blockBoxes = block.getCollisionBoxes(x, y, z, this.getBlockData(x, y, z))
                     for (const blockBox of blockBoxes) boxes.push(blockBox)
                 }
             }
@@ -156,7 +156,8 @@ export class World {
         if (lx < 0 || lx >= CHUNK_SIZE || lz < 0 || lz >= CHUNK_SIZE) return false
 
         const oldId = c.get(lx, ly, lz)
-        if (oldId === id && c.getBlockData(lx, ly, lz) === data) return false
+        const oldData = c.getBlockData(lx, ly, lz)
+        if (oldId === id && oldData === data) return false
 
         c.set(lx, ly, lz, id, data)
         if (oldId !== id) this.lighting.changed(c, lx, ly, lz)
@@ -174,7 +175,7 @@ export class World {
 
         if (oldId !== 0) {
             const oldDef = registry.get(oldId)
-            if (oldDef) oldDef.onBreak(this, wx, wy, wz)
+            if (oldDef) oldDef.onBreak(this, wx, wy, wz, oldData)
         }
 
         let rolledBack = false

@@ -1,6 +1,7 @@
 import { MaterialDesc } from './MaterialDesc'
 import type { DigSoundGroup } from '@/audio/SoundGroup'
 import { AABB } from '@/world/phys'
+import type { BlockSoundName } from '@/config/assets'
 
 export type FaceType = 'top' | 'bottom' | 'side'
 export type BlockAxis = 0 | 1 | 2 // X, Y, Z
@@ -19,7 +20,7 @@ export interface BlockBox {
     z1: number
 }
 
-function localToWorld(boxes: readonly BlockBox[], x: number, y: number, z: number): AABB[] {
+export function localToWorld(boxes: readonly BlockBox[], x: number, y: number, z: number): AABB[] {
     return boxes.map(box => new AABB(
         x + box.x0, y + box.y0, z + box.z0,
         x + box.x1, y + box.y1, z + box.z1,
@@ -74,6 +75,14 @@ export interface BlockWorld {
  */
 export type BlockChangeCause = 'player-break' | 'player-place' | 'auto' | 'silent' | 'rollback'
 
+export interface PlacementContext {
+    normal: { x: number; y: number; z: number }
+    direction: { x: number; z: number }
+    hitY: number
+    localX: number
+    localZ: number
+}
+
 export abstract class Block {
     id = -1
     readonly name: string
@@ -114,6 +123,14 @@ export abstract class Block {
         return 0
     }
 
+    getPlacementStates(context: PlacementContext): readonly number[] {
+        const { normal } = context
+        return [this.getPlacementData(normal.x ? 0 : normal.z ? 2 : 1)]
+    }
+
+    /** False passes through to placement; a sound name consumes the click and plays it. */
+    use(_world: BlockWorld, _x: number, _y: number, _z: number): boolean | BlockSoundName { return false }
+
     isValidData(data: number): boolean {
         return data === 0
     }
@@ -130,7 +147,7 @@ export abstract class Block {
      * 返回方块在世界坐标中的碰撞箱。
      * 需要随邻居变化形状的方块（栅栏、楼梯等）可以重写此方法。
      */
-    getCollisionBoxes(x: number, y: number, z: number): AABB[] {
+    getCollisionBoxes(x: number, y: number, z: number, _data = 0): AABB[] {
         if (this.collisionBoxes !== undefined) {
             return localToWorld(this.collisionBoxes, x, y, z)
         }
@@ -143,7 +160,7 @@ export abstract class Block {
      * 没有配置选取箱时优先用碰撞箱；花草这类无碰撞方块回退为整格，
      * 与旧的「非空气即可选中」行为保持一致。需要动态形状时可重写。
      */
-    getSelectionBoxes(x: number, y: number, z: number): AABB[] {
+    getSelectionBoxes(x: number, y: number, z: number, _data = 0): AABB[] {
         if (this.selectionBoxes !== undefined) {
             return localToWorld(this.selectionBoxes, x, y, z)
         }
@@ -157,12 +174,14 @@ export abstract class Block {
     onPlace(_world: BlockWorld, _x: number, _y: number, _z: number): void {}
 
     // 【新增】：当这个方块被玩家破坏时触发
-    onBreak(_world: BlockWorld, _x: number, _y: number, _z: number): void {}
+    onBreak(_world: BlockWorld, _x: number, _y: number, _z: number, _data = 0): void {}
 
     // 【新增】：当周围（上下左右）的方块发生变化时触发
     onNeighborChanged(_world: BlockWorld, _x: number, _y: number, _z: number): void {}
 
-    getCustomGeometry(_x: number, _y: number, _z: number): unknown {
-        return null
+    getModelBoxes(_data: number): readonly BlockBox[] { return [] }
+
+    getModelUV(axis: BlockAxis, _direction: number, _data: number, x: number, y: number, z: number): readonly [number, number] {
+        return [axis === 0 ? z : x, axis === 1 ? z : y]
     }
 }

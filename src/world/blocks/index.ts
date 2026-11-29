@@ -47,6 +47,7 @@ import { RedMushroomBlock } from './RedMushroomBlock'
 import { FernBlock } from './FernBlock'
 import { DeadBushBlock } from './DeadBushBlock'
 import { CubeBlock } from './CubeBlock'
+import { OakDoorBlock, OakTrapdoorBlock } from './DoorBlocks'
 
 // ==========================================
 // 基础 / 地形
@@ -223,6 +224,8 @@ export const BROWN_MUSHROOM = registry.register(new BrownMushroomBlock())
 export const RED_MUSHROOM = registry.register(new RedMushroomBlock())
 export const FERN = registry.register(new FernBlock())
 export const DEAD_BUSH = registry.register(new DeadBushBlock())
+export const OAK_DOOR = registry.register(new OakDoorBlock())
+export const OAK_TRAPDOOR = registry.register(new OakTrapdoorBlock())
 export const GLOWSTONE = registry.register(new CubeBlock({
     name: 'glowstone', texTop: 'glowstone', texSide: 'glowstone', texBottom: 'glowstone',
     sound: 'stone', breakSound: 'glass', hardness: 0.3, lightEmission: 15,

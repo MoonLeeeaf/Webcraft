@@ -8,6 +8,7 @@ import { TerrainGenerator } from '@/world/generator/TerrainGenerator'
 import { ChunkManager } from '@/world/ChunkManager'
 import { Player } from '@/player/Player'
 import { raycast } from '@/player/Raycast'
+import { AABB } from '@/world/phys'
 import { EntityManager } from '@/entities/EntityManager'
 import { FallingBlockEntity } from '@/entities/FallingBlockEntity'
 import { HudRoot } from '@/ui/hud/HudRoot'
@@ -247,7 +248,11 @@ export class GameScene extends Scene {
 
         if (hit) {
             this.highlightMesh.visible = true
-            this.highlightMesh.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5)
+            const def = registry.get(this.world.getBlock(hit.x, hit.y, hit.z))
+            const box = def?.getSelectionBoxes(hit.x, hit.y, hit.z, this.world.getBlockData(hit.x, hit.y, hit.z))[0]
+            this.highlightMesh.position.set(box ? (box.x0 + box.x1) / 2 : hit.x + 0.5,
+                box ? (box.y0 + box.y1) / 2 : hit.y + 0.5, box ? (box.z0 + box.z1) / 2 : hit.z + 0.5)
+            this.highlightMesh.scale.set(box ? box.x1 - box.x0 : 1, box ? box.y1 - box.y0 : 1, box ? box.z1 - box.z0 : 1)
         } else {
             this.highlightMesh.visible = false
         }
@@ -266,17 +271,29 @@ export class GameScene extends Scene {
         if (type === 'break') {
             this.world.setBlock(hit.x, hit.y, hit.z, AIR, 'player-break')
         } else {
+            const sneaking = this.player.keys.ShiftLeft || this.player.keys.ShiftRight
+            const target = registry.get(this.world.getBlock(hit.x, hit.y, hit.z))
+            const used = !sneaking && target?.use(this.world, hit.x, hit.y, hit.z)
+            if (used) {
+                if (typeof used === 'string') {
+                    this.sounds.playBlockSound(used, { x: hit.x + 0.5, y: hit.y + 0.5, z: hit.z + 0.5 })
+                }
+                this.scheduleSave()
+                return
+            }
             const normal = hit.faceNormal()
             const px = hit.x + normal.x
             const py = hit.y + normal.y
             const pz = hit.z + normal.z
-            if (!this.intersectsPlayer(px, py, pz)) {
-                const selected = this.hud.getSelectedBlock()
-                if (selected === AIR) return
-                const axis = normal.x !== 0 ? 0 : normal.z !== 0 ? 2 : 1
-                const data = registry.get(selected)?.getPlacementData(axis) ?? 0
-                this.world.setBlock(px, py, pz, selected, 'player-place', data)
-            }
+            const selected = registry.get(this.hud.getSelectedBlock())
+            if (!selected || selected.id === AIR) return
+            const states = selected.getPlacementStates({ normal,
+                direction: { x: -Math.sin(this.player.yaw), z: -Math.cos(this.player.yaw) },
+                hitY: hit.pos.y - hit.y, localX: hit.pos.x - hit.x, localZ: hit.pos.z - hit.z })
+            const playerBox = this.playerCollisionBox()
+            if (states.some((data, i) => this.world.getBlock(px, py + i, pz) !== AIR ||
+                selected.getCollisionBoxes(px, py + i, pz, data).some(box => box.intersects(playerBox)))) return
+            this.world.setBlock(px, py, pz, selected.id, 'player-place', states[0])
         }
     }
 
@@ -311,14 +328,14 @@ export class GameScene extends Scene {
         }
     }
 
-    private intersectsPlayer(px: number, py: number, pz: number): boolean {
+    private playerCollisionBox(): AABB {
         const pMinX = this.player.position.x - this.player.width / 2
         const pMaxX = this.player.position.x + this.player.width / 2
         const pMinY = this.player.position.y
         const pMaxY = this.player.position.y + this.player.height
         const pMinZ = this.player.position.z - this.player.width / 2
         const pMaxZ = this.player.position.z + this.player.width / 2
-        return (pMinX < px + 1 && pMaxX > px) && (pMinY < py + 1 && pMaxY > py) && (pMinZ < pz + 1 && pMaxZ > pz)
+        return new AABB(pMinX, pMinY, pMinZ, pMaxX, pMaxY, pMaxZ)
     }
 
     // === 输入 ===

@@ -37,6 +37,14 @@ export const PLAYER_SOUNDS = {
     fallBig: `${SOUNDS}/damage/fallbig.ogg`,
 } as const
 
+export const BLOCK_SOUNDS = {
+    doorOpen: `${SOUNDS}/block/wooden_door/open.ogg`,
+    doorClose: `${SOUNDS}/block/wooden_door/close.ogg`,
+    trapdoorOpen: `${SOUNDS}/block/wooden_trapdoor/open1.ogg`,
+    trapdoorClose: `${SOUNDS}/block/wooden_trapdoor/close1.ogg`,
+} as const
+
 export type UiSoundName = keyof typeof UI_SOUNDS
 export type PlayerSoundName = keyof typeof PLAYER_SOUNDS
-export type OneShotSoundName = UiSoundName | PlayerSoundName
+export type BlockSoundName = keyof typeof BLOCK_SOUNDS
+export type OneShotSoundName = UiSoundName | PlayerSoundName | BlockSoundName
