@@ -1,33 +1,17 @@
-/**
- * 把种子输入框里的文字转成地形种子。
- *
- * 规则接近 Java 版：
- * - 空白 → 随机种子
- * - 纯数字 → 直接取数值
- * - 其他文字 → 按 Java `String.hashCode()` 计算
- *
- * JS 数字只有 53 位精度，超出安全整数范围的纯数字会退回字符串哈希；
- * 原版是 64 位 long，这里够用（TerrainGenerator 最终也会 `| 0`）。
- */
-export function parseSeed(input: string): number {
-    const text = input.trim()
+const utf8 = new TextEncoder()
 
-    if (text.length === 0) {
-        return Math.floor(Math.random() * 0x7fffffff)
-    }
+/** MCPE 0.11.1 CreateWorldScreen::getSeed and Util::hashCode (Android). */
+export function parseSeed(input: string, defaultSeed = Math.floor(Date.now() / 1000) | 0): number {
+    // The original checks the std::string byte length before trimming.
+    if (utf8.encode(input).length <= 1) return defaultSeed | 0
+    const text = input.replace(/^[ \t\n\r]+|[ \t\n\r]+$/g, '')
+    if (!text) return defaultSeed | 0
 
-    if (/^[+-]?\d+$/.test(text)) {
-        const value = Number(text)
-        if (Number.isSafeInteger(value)) return value | 0
-    }
+    // sscanf("%d") accepts a decimal prefix. Use an explicit 32-bit policy for overflow.
+    const prefix = /^[\t-\r ]*([+-]?[0-9]+)/.exec(text)?.[1]
+    if (prefix !== undefined) return Number(BigInt.asIntN(32, BigInt(prefix)))
 
-    return javaStringHash(text)
-}
-
-function javaStringHash(text: string): number {
     let hash = 0
-    for (let i = 0; i < text.length; i++) {
-        hash = (Math.imul(31, hash) + text.charCodeAt(i)) | 0
-    }
+    for (const byte of utf8.encode(text)) hash = (Math.imul(31, hash) + byte) | 0
     return hash
 }

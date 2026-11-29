@@ -1,8 +1,11 @@
 import type { WorldOptions } from '@/world/WorldOptions'
 import type { PackedChunk } from './ChunkCodec'
+import type { TerrainVersion } from '@/world/generator/terrainTypes'
+import { McpeTerrainGenerator } from '@/world/generator/McpeTerrainGenerator'
 
 export interface SaveData {
     seed: number
+    terrain?: TerrainVersion
     playerPosition: { x: number, y: number, z: number }
     playerYaw: number
     playerPitch: number
@@ -107,8 +110,8 @@ export class SaveManager {
     static async create({ name, seed }: WorldOptions): Promise<WorldSession> {
         const id = this.newId()
         const data: SaveData = {
-            seed, timestamp: Date.now(),
-            playerPosition: { x: 0, y: 40, z: 0 }, playerYaw: 0, playerPitch: 0,
+            seed, terrain: 'mcpe-0.11-v1', timestamp: Date.now(),
+            playerPosition: new McpeTerrainGenerator(seed).findSpawn(), playerYaw: 0, playerPitch: 0,
         }
         await this.transaction<void>([this.WORLDS, this.SAVES], 'readwrite', tx => {
             tx.objectStore(this.WORLDS).add({ id, name, timestamp: data.timestamp })

@@ -7,6 +7,7 @@ import { createButton, createLabel, createTitle } from './helpers'
 
 /** 创建新世界页：世界名与种子都用通用输入框。 */
 export class CreateWorldPage extends MenuPage {
+    private readonly defaultSeed = Math.floor(Date.now() / 1000) | 0
     private nameField!: TextField
     private seedField!: TextField
     private createButton!: HTMLButtonElement
@@ -73,7 +74,7 @@ export class CreateWorldPage extends MenuPage {
     private async createWorld() {
         if (this.createButton.disabled) return
         const name = this.nameField.value.trim() || 'New World'
-        const seed = parseSeed(this.seedField.value)
+        const seed = parseSeed(this.seedField.value, this.defaultSeed)
 
         this.createButton.disabled = this.cancelButton.disabled = true
         this.status.textContent = 'Creating world…'

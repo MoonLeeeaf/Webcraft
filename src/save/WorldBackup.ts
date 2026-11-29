@@ -3,7 +3,7 @@ import { parseChunkKey, unpackChunk, type PackedChunk } from './ChunkCodec'
 import { SaveManager, type SaveData, type WorldBackup } from './SaveManager'
 
 const FORMAT = 'webcraft-world-backup'
-const VERSION = 2
+const VERSION = 3
 const MAX_JSON_BYTES = 256 * 1024 * 1024
 const MAX_CHUNK_BYTES = CHUNK_SIZE ** 3 * 4
 
@@ -66,7 +66,7 @@ function finite(value: unknown): number {
 
 function validateBackup(input: unknown): WorldBackup[] {
     const { format, version, chunkSize, worlds } = record(input)
-    if (format !== FORMAT || (version !== 1 && version !== VERSION) || chunkSize !== CHUNK_SIZE || !Array.isArray(worlds) || !worlds.length) {
+    if (format !== FORMAT || (version !== 1 && version !== 2 && version !== VERSION) || chunkSize !== CHUNK_SIZE || !Array.isArray(worlds) || !worlds.length) {
         throw new Error('Unsupported backup version.')
     }
     return worlds.map(entry => {
@@ -81,6 +81,10 @@ function validateBackup(input: unknown): WorldBackup[] {
             seed: finite(state.seed), timestamp: finite(state.timestamp),
             playerPosition: { x, y, z },
             playerYaw: finite(state.playerYaw), playerPitch: finite(state.playerPitch),
+        }
+        if (state.terrain !== undefined) {
+            if (state.terrain !== 'legacy' && state.terrain !== 'mcpe-0.11-v1') throw new Error('Unsupported terrain generator.')
+            data.terrain = state.terrain
         }
         if (state.hotbar !== undefined) {
             if (!Array.isArray(state.hotbar) || state.hotbar.length !== 9 ||

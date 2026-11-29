@@ -5,6 +5,7 @@ import { Renderer } from '@/render/Renderer'
 import { BlockParticles } from '@/render/BlockParticles'
 import { World, type BlockChange } from '@/world/World'
 import { TerrainGenerator } from '@/world/generator/TerrainGenerator'
+import { McpeTerrainGenerator } from '@/world/generator/McpeTerrainGenerator'
 import { ChunkManager } from '@/world/ChunkManager'
 import { Player } from '@/player/Player'
 import { raycast } from '@/player/Raycast'
@@ -72,13 +73,15 @@ export class GameScene extends Scene {
         this.world = new World()
         this.world.onBlockChanged = this.onBlockChanged
 
-        this.chunkManager = new ChunkManager(this.world, new TerrainGenerator(saveData.seed), this.renderer,
+        const terrain = saveData.terrain === 'mcpe-0.11-v1' ? new McpeTerrainGenerator(saveData.seed) : new TerrainGenerator(saveData.seed)
+        this.chunkManager = new ChunkManager(this.world, terrain, this.renderer,
             key => SaveManager.readChunk(this.session.id, key))
         this.entities = new EntityManager(this.renderer)
         this.particles = new BlockParticles(this.renderer, this.world)
 
         this.player = new Player(this.world, this.renderer.camera)
         this.player.position.set(saveData.playerPosition.x, saveData.playerPosition.y, saveData.playerPosition.z)
+        this.player.prevPosition.copy(this.player.position)
         this.player.yaw = saveData.playerYaw
         this.player.pitch = saveData.playerPitch
 
@@ -97,6 +100,7 @@ export class GameScene extends Scene {
     private saveGame(): Promise<void> {
         const data: SaveData = {
             seed: this.session.data.seed,
+            terrain: this.session.data.terrain ?? 'legacy',
             playerPosition: {
                 x: this.player.position.x,
                 y: this.player.position.y,

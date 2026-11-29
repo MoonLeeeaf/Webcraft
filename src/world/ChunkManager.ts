@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { World } from './World'
-import { TerrainGenerator } from './generator/TerrainGenerator'
+import type { ChunkTerrain } from './generator/terrainTypes'
 import { meshChunk } from './mesher/greedy'
 import { Renderer } from '@/render/Renderer'
 import { CHUNK_LAYERS, CHUNK_SIZE } from '@/config/constants'
@@ -15,7 +15,7 @@ interface ChunkTask {
 
 export class ChunkManager {
     private world: World
-    private gen: TerrainGenerator
+    private gen: ChunkTerrain
     private renderer: Renderer
     private meshes = new Map<string, THREE.Group>()
 
@@ -33,7 +33,7 @@ export class ChunkManager {
     private lastPlayerCX = Infinity
     private lastPlayerCZ = Infinity
 
-    constructor(world: World, gen: TerrainGenerator, renderer: Renderer, private readChunk: (key: string) => Promise<PackedChunk | undefined>) {
+    constructor(world: World, gen: ChunkTerrain, renderer: Renderer, private readChunk: (key: string) => Promise<PackedChunk | undefined>) {
         this.world = world
         this.gen = gen
         this.renderer = renderer
