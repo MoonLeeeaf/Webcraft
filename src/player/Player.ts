@@ -233,7 +233,8 @@ export class Player {
 
         // 3. 位移（阻尼在移动之后才乘），按原版顺序 Y → X → Z 做扫掠碰撞
         const yBefore = this.position.y
-        this.moveWithCollision()
+        const { x: dx, z: dz } = this.velocity
+        const moved = this.moveWithCollision()
 
         // 4. 阻尼
         const drag = flying
@@ -246,6 +247,9 @@ export class Player {
             this.velocity.y *= FLY_VERTICAL_DRAG
         } else if (liquid) {
             this.velocity.y = this.velocity.y * drag - 0.02
+            if (moving && (moved.blockedX || moved.blockedZ) && this.canSwimOverEdge(dx, dz)) {
+                this.velocity.y = Math.max(this.velocity.y, 0.3)
+            }
         } else {
             this.velocity.y = (this.velocity.y - GRAVITY) * VERTICAL_DRAG
         }
@@ -269,6 +273,16 @@ export class Player {
             this.hasLandedBefore = true
             this.fallDistance = 0
         }
+    }
+
+    /** Check headroom and horizontal clearance before giving an upward swim boost. */
+    private canSwimOverEdge(dx: number, dz: number): boolean {
+        const probe = this.bb.clone()
+        const rise = moveAABB(this.world, probe, 0, 0.6, 0)
+        if (rise.blockedY) return false
+        const across = moveAABB(this.world, probe, dx, 0, dz)
+        return (!across.blockedX && !across.blockedZ) &&
+            !this.world.getLiquidAt((probe.x0 + probe.x1) / 2, probe.y0, (probe.z0 + probe.z1) / 2)
     }
 
     /**
@@ -307,5 +321,6 @@ export class Player {
             this.bb.y0,
             (this.bb.z0 + this.bb.z1) / 2,
         )
+        return moved
     }
 }
