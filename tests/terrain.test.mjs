@@ -44,7 +44,7 @@ test('new world spawn has headroom and dry ground for representative seeds', asy
     const { parseSeed } = await load('seed')
     const { AIR, WATER } = await vite.ssrLoadModule('/src/world/blocks/index.ts')
     for (const seed of [0, 42, -123, -2147483648, 2147483647, parseSeed('你好'), parseSeed('🌱')]) {
-        const generator = new McpeTerrainGenerator(seed)
+        const generator = new McpeTerrainGenerator(seed, 'mcpe-0.11-v2')
         const spawn = generator.findSpawn()
         const x = Math.floor(spawn.x), z = Math.floor(spawn.z)
         const at = y => {
@@ -55,5 +55,54 @@ test('new world spawn has headroom and dry ground for representative seeds', asy
         assert.equal(at(spawn.y), AIR, `feet: seed ${seed}`)
         assert.equal(at(spawn.y + 1), AIR, `head: seed ${seed}`)
         assert(![AIR, WATER].includes(at(spawn.y - 1)), `ground: seed ${seed}`)
+    }
+})
+
+test('layered biomes stay stable at signed coordinates and v2 sections can load in either order', async () => {
+    const { McpeBiomeSource, layerRandom } = await load('generator/McpeBiomeSource')
+    const { McpeTerrainGenerator } = await load('generator/McpeTerrainGenerator')
+    const { Chunk } = await load('Chunk')
+    const next = layerRandom(-123, 2000)(-32, 74)
+    assert.deepEqual([10, 2, 4, 1000].map(bound => next(bound)), [3, 0, 1, 100])
+    const locations = [[0, 0], [-256, 256], [256, 256], [1024, 0], [0, -1024], [-511, 683]]
+    for (const [seed, expected] of [[0, [4, 4, 1, 0, 4, 1]], [42, [3, 3, 3, 3, 4, 4]], [-2147483648, [4, 4, 1, 1, 24, 3]]]) {
+        const source = new McpeBiomeSource(seed)
+        assert.deepEqual(locations.map(([x, z]) => source.atBlock(x, z)), expected)
+        assert.equal(source.atBlock(-1, -1), source.atGrid(-1, -1))
+    }
+
+    const coords = [[-1, 4, 0], [0, 4, 0], [-1, 5, 0], [0, 5, 0]]
+    const fill = (gen, pos) => {
+        const chunk = new Chunk(...pos)
+        gen.fillChunk(chunk)
+        return chunk.data
+    }
+    const first = new McpeTerrainGenerator(42, 'mcpe-0.11-v2')
+    const second = new McpeTerrainGenerator(42, 'mcpe-0.11-v2')
+    const forward = coords.map(pos => fill(first, pos))
+    assert.deepEqual(forward, coords.slice().reverse().map(pos => fill(second, pos)).reverse())
+    assert.notDeepEqual(forward, coords.map(pos => fill(new McpeTerrainGenerator(42, 'mcpe-0.11-v1'), pos)))
+})
+
+test('v3 rivers have a gravel bed and a continuous waterline at chunk boundaries', async () => {
+    const { BIOME, McpeBiomeSource } = await load('generator/McpeBiomeSource')
+    const { McpeTerrainGenerator } = await load('generator/McpeTerrainGenerator')
+    const { Chunk } = await load('Chunk')
+    const { AIR, GRAVEL, WATER } = await load('blocks/index')
+    const biomes = new McpeBiomeSource(42, true)
+    assert.equal(biomes.atBlock(228, -1020), BIOME.BEACH)
+    assert.equal(biomes.atBlock(-496, 880), BIOME.STONE_BEACH)
+    const oldBiomes = new McpeBiomeSource(42)
+    const generator = new McpeTerrainGenerator(42, 'mcpe-0.11-v3')
+    for (const x of [32, 31]) {
+        const z = 140
+        assert.equal(biomes.atBlock(x, z), BIOME.RIVER)
+        assert.notEqual(oldBiomes.atBlock(x, z), BIOME.RIVER)
+        const chunk = new Chunk(Math.floor(x / 16), 3, Math.floor(z / 16))
+        generator.fillChunk(chunk)
+        const at = y => chunk.get(x & 15, y & 15, z & 15)
+        assert.equal(at(59), GRAVEL)
+        for (let y = 60; y <= 62; y++) assert.equal(at(y), WATER)
+        assert.equal(at(63), AIR)
     }
 })

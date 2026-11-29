@@ -83,7 +83,7 @@ function validateBackup(input: unknown): WorldBackup[] {
             playerYaw: finite(state.playerYaw), playerPitch: finite(state.playerPitch),
         }
         if (state.terrain !== undefined) {
-            if (state.terrain !== 'legacy' && state.terrain !== 'mcpe-0.11-v1') throw new Error('Unsupported terrain generator.')
+            if (state.terrain !== 'legacy' && state.terrain !== 'mcpe-0.11-v1' && state.terrain !== 'mcpe-0.11-v2' && state.terrain !== 'mcpe-0.11-v3') throw new Error('Unsupported terrain generator.')
             data.terrain = state.terrain
         }
         if (state.hotbar !== undefined) {

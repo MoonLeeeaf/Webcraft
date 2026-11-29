@@ -1,8 +1,9 @@
 import { CHUNK_SIZE, WORLD_HEIGHT } from '@/config/constants'
 import type { Chunk } from '../Chunk'
-import { AIR, BEDROCK, COAL_ORE, DIAMOND_ORE, DIRT, GOLD_ORE, GRASS_BLOCK, IRON_ORE, LEAVES_OAK, LOG_OAK, SAND, SANDSTONE, STONE, WATER } from '../blocks'
+import { AIR, BEDROCK, COAL_ORE, DIAMOND_ORE, DIRT, GOLD_ORE, GRASS_BLOCK, GRAVEL, IRON_ORE, LEAVES_OAK, LOG_OAK, SAND, SANDSTONE, STONE, WATER } from '../blocks'
 import { PerlinOctaves, TerrainRandom } from './PerlinOctaves'
-import type { ChunkTerrain } from './terrainTypes'
+import type { ChunkTerrain, TerrainVersion } from './terrainTypes'
+import { BIOME, BIOME_TERRAIN, McpeBiomeSource } from './McpeBiomeSource'
 
 const SEA = 63
 const LEVELS = 17
@@ -22,16 +23,20 @@ export class McpeTerrainGenerator implements ChunkTerrain {
     private readonly blend: PerlinOctaves
     private readonly depth: PerlinOctaves
     private readonly climate: PerlinOctaves
+    private readonly biomes?: McpeBiomeSource
+    private readonly riversAndCoasts: boolean
     private readonly columns = new Map<string, Uint32Array>()
     private readonly lattice = new Map<string, Float64Array>()
 
-    constructor(private readonly seed: number) {
+    constructor(private readonly seed: number, version: Exclude<TerrainVersion, 'legacy'> = 'mcpe-0.11-v1') {
         const random = new TerrainRandom(seed)
         this.min = new PerlinOctaves(random, 16)
         this.max = new PerlinOctaves(random, 16)
         this.blend = new PerlinOctaves(random, 8)
         this.depth = new PerlinOctaves(random, 16)
         this.climate = new PerlinOctaves(random, 4)
+        this.riversAndCoasts = version === 'mcpe-0.11-v3'
+        if (version !== 'mcpe-0.11-v1') this.biomes = new McpeBiomeSource(seed, this.riversAndCoasts)
     }
 
     private hash(x: number, y: number, z: number, salt: number): number {
@@ -42,6 +47,10 @@ export class McpeTerrainGenerator implements ChunkTerrain {
     }
 
     private biome(x: number, z: number): readonly [number, number] {
+        if (this.biomes) {
+            const { height, variation } = BIOME_TERRAIN[this.biomes.atGrid(x, z)]
+            return [height, variation]
+        }
         const n = this.climate.sample(x * 0.046, 0, z * 0.046)
         return n < -2.3 ? [-1, 0.15] : n < -1.2 ? [-0.2, 0.17] : n > 2.6 ? [0.9, 0.62] : [0.15, 0.24]
     }
@@ -86,22 +95,27 @@ export class McpeTerrainGenerator implements ChunkTerrain {
         const column = new Uint32Array(WORLD_HEIGHT)
         const floor = this.hash(x, 0, z, 11) % 4
         const cover = 3 + this.hash(x, 0, z, 15) % 3
-        let depth = -1, sandy = false
+        const biome = this.biomes?.atBlock(x, z)
+        const riverBed = biome === BIOME.RIVER ? SEA - 4 : undefined
+        let depth = -1, sandy = false, rocky = false
         for (let y = WORLD_HEIGHT - 1; y >= 0; y--) {
             const i = y >> 3
             const lower = lerp(lerp(a[i], b[i], tx), lerp(c[i], d[i], tx), tz)
             const upper = lerp(lerp(a[i + 1], b[i + 1], tx), lerp(c[i + 1], d[i + 1], tx), tz)
             if (y <= floor) column[y] = BEDROCK
-            else if (lerp(lower, upper, (y & 7) / 8) <= 0) {
+            else if (riverBed !== undefined) {
+                column[y] = y >= SEA ? AIR : y > riverBed ? WATER : y === riverBed ? GRAVEL : y >= riverBed - 2 ? DIRT : STONE
+            } else if (lerp(lower, upper, (y & 7) / 8) <= 0) {
                 column[y] = y < SEA ? WATER : AIR
                 depth = -1
             } else if (depth === -1) {
                 depth = 0
-                sandy = y < SEA + 2
-                column[y] = sandy ? SAND : GRASS_BLOCK
+                sandy = (!this.riversAndCoasts && y < SEA + 2) || biome === BIOME.BEACH || biome === BIOME.OCEAN || biome === BIOME.DEEP_OCEAN
+                rocky = !sandy && (biome === BIOME.STONE_BEACH || (biome === BIOME.HILLS && y >= 88))
+                column[y] = sandy ? SAND : rocky ? STONE : GRASS_BLOCK
             } else {
                 depth++
-                column[y] = depth <= cover ? (sandy ? (depth < 3 ? SAND : SANDSTONE) : DIRT) : STONE
+                column[y] = !rocky && depth <= cover ? (sandy ? (depth < 3 ? SAND : SANDSTONE) : DIRT) : STONE
             }
         }
         return remember(this.columns, key, column, 8192)
@@ -116,7 +130,8 @@ export class McpeTerrainGenerator implements ChunkTerrain {
     private tree(x: number, z: number) {
         const gx = Math.floor(x / 7), gz = Math.floor(z / 7)
         const h = this.hash(gx, 0, gz, 37)
-        if (h % 4 === 0 || x !== gx * 7 + (h >>> 8) % 7 || z !== gz * 7 + (h >>> 16) % 7) return
+        if (x !== gx * 7 + (h >>> 8) % 7 || z !== gz * 7 + (h >>> 16) % 7) return
+        if (this.biomes ? (h & 255) * 100 >= 256 * BIOME_TERRAIN[this.biomes.atBlock(x, z)].trees : h % 4 === 0) return
         const y = this.surface(x, z)
         if (this.ground(x, z)[y] === GRASS_BLOCK && (Math.abs(x) > 3 || Math.abs(z) > 3)) return { x, y, z, height: 4 + (h >>> 24) % 3 }
     }
@@ -138,7 +153,7 @@ export class McpeTerrainGenerator implements ChunkTerrain {
                 for (const [x, z] of ring) {
                     const y = this.surface(x, z)
                     const ground = this.ground(x, z)[y]
-                    if ((ground !== GRASS_BLOCK && ground !== SAND) || y < SEA) continue
+                    if ((ground !== GRASS_BLOCK && ground !== SAND && !(this.biomes && ground === STONE)) || y < SEA) continue
                     const safe = ![x - 2, x - 1, x, x + 1, x + 2].some(tx =>
                         [z - 2, z - 1, z, z + 1, z + 2].some(tz => this.tree(tx, tz)))
                     if (!safe) continue

@@ -73,7 +73,8 @@ export class GameScene extends Scene {
         this.world = new World()
         this.world.onBlockChanged = this.onBlockChanged
 
-        const terrain = saveData.terrain === 'mcpe-0.11-v1' ? new McpeTerrainGenerator(saveData.seed) : new TerrainGenerator(saveData.seed)
+        const terrain = saveData.terrain && saveData.terrain !== 'legacy'
+            ? new McpeTerrainGenerator(saveData.seed, saveData.terrain) : new TerrainGenerator(saveData.seed)
         this.chunkManager = new ChunkManager(this.world, terrain, this.renderer,
             key => SaveManager.readChunk(this.session.id, key))
         this.entities = new EntityManager(this.renderer)
