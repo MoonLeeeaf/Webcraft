@@ -4,10 +4,12 @@ import { OptionsPage } from './OptionsPage'
 import { createButton, createTitle } from './helpers'
 
 export class GameMenuPage extends MenuPage {
+    saving = false
+
     constructor(
         private stack: MenuPageStack,
         private onResume: () => void,
-        private onQuitToTitle: () => void
+        private onQuitToTitle: () => Promise<void>
     ) {
         super()
     }
@@ -23,9 +25,25 @@ export class GameMenuPage extends MenuPage {
             this.onResume()
         }))
 
-        this.element.appendChild(createButton('Save and Quit to Title', () => {
-            // TODO: 存档系统完成后改为"保存并退出"；当前直接销毁世界
-            this.onQuitToTitle()
+        const status = document.createElement('div')
+        status.className = 'menu-status'
+        status.setAttribute('role', 'status')
+        this.element.appendChild(createButton('Save and Quit to Title', async () => {
+            if (this.saving) return
+            this.saving = true
+            const buttons = this.element.querySelectorAll('button')
+            buttons.forEach(button => { button.disabled = true })
+            status.textContent = 'Saving world…'
+            try {
+                await this.onQuitToTitle()
+            } catch (error) {
+                console.error(error)
+                status.textContent = 'Could not save the world. Please try again.'
+                buttons.forEach(button => { button.disabled = false })
+            } finally {
+                this.saving = false
+            }
         }))
+        this.element.append(status)
     }
 }

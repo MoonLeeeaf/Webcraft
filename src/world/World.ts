@@ -3,6 +3,7 @@ import { Chunk } from '@/world/Chunk'
 import { AABB } from '@/world/phys'
 import { registry } from './BlockRegistry'
 import type { BlockChangeCause } from './blocks/Block'
+import { packChunk, type PackedChunk } from '@/save/ChunkCodec'
 
 export interface BlockChange {
     x: number
@@ -15,8 +16,8 @@ export interface BlockChange {
 
 export class World {
     private chunks = new Map<string, Chunk>()
-    public changedBlocks: Record<string, number> = {}
-    public changesInChunk: Record<string, Record<string, number>> = {}
+    private unsavedChunks = new Set<string>()
+    private pendingChunks = new Map<string, PackedChunk>()
 
     // 【新增】记录所有被修改过、需要重建网格的区块 key
     public dirtyChunks = new Set<string>()
@@ -45,19 +46,38 @@ export class World {
         return this.chunks.get(this.key(cx, cy, cz))
     }
 
-    getOrCreateChunk(cx: number, cy: number, cz: number): Chunk {
-        const k = this.key(cx, cy, cz)
-        let c = this.chunks.get(k)
-        if (!c) {
-            c = new Chunk(cx, cy, cz)
-            this.chunks.set(k, c)
-        }
-        return c
-    }
-
     // 【新增】卸载区块，释放内存
     removeChunk(cx: number, cy: number, cz: number): void {
-        this.chunks.delete(this.key(cx, cy, cz))
+        const key = this.key(cx, cy, cz)
+        this.captureChunk(key)
+        this.chunks.delete(key)
+    }
+
+    installChunk(chunk: Chunk, generated: boolean) {
+        const key = this.key(chunk.cx, chunk.cy, chunk.cz)
+        this.chunks.set(key, chunk)
+        if (generated) this.unsavedChunks.add(key)
+    }
+
+    getPendingChunk(key: string) {
+        return this.pendingChunks.get(key)
+    }
+
+    private captureChunk(key: string) {
+        if (!this.unsavedChunks.has(key)) return
+        this.pendingChunks.set(key, packChunk(this.chunks.get(key)!))
+        this.unsavedChunks.delete(key)
+    }
+
+    captureChunks() {
+        for (const key of this.unsavedChunks) this.captureChunk(key)
+        return new Map(this.pendingChunks)
+    }
+
+    acknowledgeChunks(saved: ReadonlyMap<string, PackedChunk>) {
+        for (const [key, snapshot] of saved) {
+            if (this.pendingChunks.get(key) === snapshot) this.pendingChunks.delete(key)
+        }
     }
 
     /** 遍历所有已加载区块的坐标（ChunkManager 用来做卸载） */
@@ -125,6 +145,7 @@ export class World {
         if (oldId === id) return false
 
         c.set(lx, ly, lz, id)
+        this.unsavedChunks.add(this.key(cx, cy, cz))
 
         // 【关键】把当前区块（以及接壤的邻居）标脏
         this.markDirtyAt(wx, wy, wz)
@@ -165,11 +186,6 @@ export class World {
             newId: id,
             cause: rolledBack ? 'rollback' : cause,
         })
-
-        this.changedBlocks[`${wx},${wy},${wz}`] = id
-        const cKey = this.key(cx, cy, cz)
-        if (!this.changesInChunk[cKey]) this.changesInChunk[cKey] = {}
-        this.changesInChunk[cKey][`${wx},${wy},${wz}`] = id
 
         return true
     }
@@ -213,23 +229,4 @@ export class World {
         if (lz === CHUNK_SIZE - 1) this.dirtyChunks.add(this.key(cx, cy, cz + 1))
     }
 
-    // 【新增】：导出修改记录
-    public exportChangedBlocks(): Record<string, number> {
-        return this.changedBlocks
-    }
-
-    // 应用存档（仅记录到字典，由 ChunkManager 在生成区块时覆盖）
-    public applyChangedBlocks(changes: Record<string, number>) {
-        this.changedBlocks = { ...changes }
-        this.changesInChunk = {}
-        for (const [key, id] of Object.entries(changes)) {
-            const [x, y, z] = key.split(',').map(Number)
-            const cx = Math.floor(x / CHUNK_SIZE)
-            const cy = Math.floor(y / CHUNK_SIZE)
-            const cz = Math.floor(z / CHUNK_SIZE)
-            const cKey = this.key(cx, cy, cz)
-            if (!this.changesInChunk[cKey]) this.changesInChunk[cKey] = {}
-            this.changesInChunk[cKey][key] = id
-        }
-    }
 }

@@ -1,14 +1,14 @@
 import { MenuPage } from '../MenuPage'
 import { MenuPageStack } from '../MenuPageStack'
-import type { WorldOptions } from '@/world/WorldOptions'
+import type { WorldSession } from '@/save/SaveManager'
 import { OptionsPage } from './OptionsPage'
-import { openWorldSelect } from './WorldSelectPage'
+import { WorldSelectPage } from './WorldSelectPage'
 import { createButton, createTitle } from './helpers'
 
 export class MainMenuPage extends MenuPage {
     constructor(
         private stack: MenuPageStack,
-        private onStartGame: (options?: WorldOptions) => void
+        private onStartGame: (session: WorldSession) => void
     ) {
         super()
     }
@@ -17,7 +17,7 @@ export class MainMenuPage extends MenuPage {
         this.element.appendChild(createTitle('Webcraft', '48px', '60px'))
 
         this.element.appendChild(createButton('Singleplayer', () => {
-            openWorldSelect(this.stack, this.onStartGame)
+            this.stack.push(new WorldSelectPage(this.stack, this.onStartGame))
         }))
 
         this.element.appendChild(createButton('Options...', () => {

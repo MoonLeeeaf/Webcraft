@@ -3,7 +3,7 @@ import { Renderer } from '@/render/Renderer'
 import { PanoramaBackground } from '@/render/PanoramaBackground'
 import { MenuPageStack } from '@/ui/menu/MenuPageStack'
 import { MainMenuPage } from '@/ui/menu/pages/MainMenuPage'
-import type { WorldOptions } from '@/world/WorldOptions'
+import type { WorldSession } from '@/save/SaveManager'
 
 /**
  * 主菜单场景。拥有旋转全景天空盒与菜单页栈，不接触世界状态。
@@ -14,7 +14,7 @@ export class MainMenuScene extends Scene {
 
     constructor(
         private renderer: Renderer,
-        private onStartGame: (options?: WorldOptions) => void
+        private onStartGame: (session: WorldSession) => void
     ) {
         super()
     }

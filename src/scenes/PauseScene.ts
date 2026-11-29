@@ -11,6 +11,7 @@ import type { GameScene } from './GameScene'
 export class PauseScene extends Scene {
     readonly isOverlay = true
     private stack!: MenuPageStack
+    private menu!: GameMenuPage
 
     constructor(
         private scenes: SceneManager,
@@ -23,11 +24,12 @@ export class PauseScene extends Scene {
         document.exitPointerLock()
 
         this.stack = new MenuPageStack({ inGame: true })
-        this.stack.push(new GameMenuPage(
+        this.menu = new GameMenuPage(
             this.stack,
             () => this.resume(),
             () => this.game.quitToTitle()
-        ))
+        )
+        this.stack.push(this.menu)
 
         document.addEventListener('keydown', this.onKeyDown)
     }
@@ -38,7 +40,7 @@ export class PauseScene extends Scene {
     }
 
     private onKeyDown = (e: KeyboardEvent) => {
-        if (e.code !== 'Escape') return
+        if (e.code !== 'Escape' || this.menu.saving) return
 
         if (this.stack.depth > 1) {
             this.stack.pop()

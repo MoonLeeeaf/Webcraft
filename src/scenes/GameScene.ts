@@ -13,11 +13,10 @@ import { HudRoot } from '@/ui/hud/HudRoot'
 import { HudLayer } from '@/ui/hud/HudLayer'
 import { ItemIconCache } from '@/ui/hud/ItemIconCache'
 import { PauseScene } from './PauseScene'
-import { SaveManager, SaveData } from '@/save/SaveManager'
+import { SaveManager, type SaveData, type WorldSession } from '@/save/SaveManager'
 import { gameEvents } from '@/core/EventBus'
 import { registry } from '@/world/BlockRegistry'
 import { SoundManager } from '@/audio/SoundManager'
-import type { WorldOptions } from '@/world/WorldOptions'
 import { AIR, STONE, DIRT, GRASS_BLOCK, SAND } from '@/world/blocks'
 import {
     COBBLESTONE, PLANKS_OAK, LOG_OAK, GLASS, WOOL_WHITE,
@@ -42,9 +41,10 @@ export class GameScene extends Scene {
     private tickCount = 0
     private paused = false
     private active = false
-    private currentSeed = Date.now()
     private saveInterval = 0
     private saveTimeout: number | null = null
+    private saveQueue: Promise<void> = Promise.resolve()
+    private quitting = false
     private isReady = false
 
     constructor(
@@ -54,7 +54,7 @@ export class GameScene extends Scene {
         private hudRoot: HudRoot,
         private sounds: SoundManager,
         private onQuitToTitle: () => void,
-        private worldOptions?: WorldOptions
+        private session: WorldSession
     ) {
         super()
     }
@@ -62,42 +62,19 @@ export class GameScene extends Scene {
     onEnter() {
         this.active = true
         this.isReady = false
-        this.initGame()
-    }
-
-    private async initGame() {
-        // 从创建页进来时跳过旧存档，直接用用户选的种子开新世界
-        const saveData = this.worldOptions ? null : await SaveManager.load()
-
-        if (this.worldOptions) {
-            this.currentSeed = this.worldOptions.seed
-            console.log(`创建新世界：${this.worldOptions.name}（种子 ${this.currentSeed}）`)
-        } else if (saveData) {
-            console.log('加载旧存档...')
-            this.currentSeed = saveData.seed
-        } else {
-            console.log('创建新世界...')
-            this.currentSeed = Date.now()
-        }
+        const saveData = this.session.data
 
         this.world = new World()
         this.world.onBlockChanged = this.onBlockChanged
 
-        if (saveData) {
-            this.world.applyChangedBlocks(saveData.changedBlocks)
-        }
-
-        this.chunkManager = new ChunkManager(this.world, new TerrainGenerator(this.currentSeed), this.renderer)
+        this.chunkManager = new ChunkManager(this.world, new TerrainGenerator(saveData.seed), this.renderer,
+            key => SaveManager.readChunk(this.session.id, key))
         this.entities = new EntityManager(this.renderer)
 
         this.player = new Player(this.world, this.renderer.camera)
-        if (saveData) {
-            this.player.position.set(saveData.playerPosition.x, saveData.playerPosition.y, saveData.playerPosition.z)
-            this.player.yaw = saveData.playerYaw
-            this.player.pitch = saveData.playerPitch
-        } else {
-            this.player.position.set(0, 40, 0)
-        }
+        this.player.position.set(saveData.playerPosition.x, saveData.playerPosition.y, saveData.playerPosition.z)
+        this.player.yaw = saveData.playerYaw
+        this.player.pitch = saveData.playerPitch
 
         this.hud = new HudLayer(this.hudRoot, this.icons, this.player, HOTBAR_SLOTS)
 
@@ -108,10 +85,9 @@ export class GameScene extends Scene {
         this.isReady = true
     }
 
-    private async saveGame() {
-        if (!this.world || !this.player) return
+    private saveGame(): Promise<void> {
         const data: SaveData = {
-            seed: this.currentSeed,
+            seed: this.session.data.seed,
             playerPosition: {
                 x: this.player.position.x,
                 y: this.player.position.y,
@@ -119,18 +95,33 @@ export class GameScene extends Scene {
             },
             playerYaw: this.player.yaw,
             playerPitch: this.player.pitch,
-            changedBlocks: this.world.exportChangedBlocks(),
             timestamp: Date.now()
         }
-        await SaveManager.save(data)
-        console.log('世界已自动保存')
+        // 先前失败的自动保存不能阻止最新快照（尤其是退出存档）重试。
+        const save = this.saveQueue.then(async () => {
+            const chunks = this.world.captureChunks()
+            await SaveManager.save(this.session.id, data, chunks)
+            this.world.acknowledgeChunks(chunks)
+        })
+        this.saveQueue = save.catch(() => {})
+        return save
+    }
+
+    private autosave() {
+        if (!this.active || this.quitting) return
+        void this.saveGame().catch(error => console.error('Could not autosave world:', error))
+    }
+
+    private cancelScheduledSave() {
+        if (this.saveTimeout !== null) window.clearTimeout(this.saveTimeout)
+        this.saveTimeout = null
     }
 
     onExit() {
         this.active = false
+        this.cancelScheduledSave()
         if (!this.isReady) return
-        
-        this.saveGame()
+        this.isReady = false
         this.unbindInput()
         if (this.world) this.world.onBlockChanged = undefined
 
@@ -144,12 +135,14 @@ export class GameScene extends Scene {
     onPause() {
         if (!this.isReady) return
         this.paused = true
+        this.chunkManager.paused = true
         this.hud.setInputEnabled(false)
     }
 
     onResume() {
         if (!this.isReady) return
         this.paused = false
+        this.chunkManager.paused = false
         this.hud.setInputEnabled(true)
         this.requestPointerLock()
     }
@@ -159,14 +152,16 @@ export class GameScene extends Scene {
         this.tickCount++
 
         // Player 的物理常数是「每 tick」口径，Engine 已经按固定 TICK_MS 调用
-        this.player.update()
-        this.entities.update(dt / 1000)
+        if (this.chunkManager.isColumnReady(this.player.position.x, this.player.position.z)) {
+            this.player.update()
+            this.entities.update(dt / 1000)
+        }
 
         // 每 30 秒自动保存一次
         this.saveInterval += dt
         if (this.saveInterval > 30000) {
             this.saveInterval = 0
-            this.saveGame()
+            this.autosave()
         }
     }
 
@@ -188,8 +183,16 @@ export class GameScene extends Scene {
         this.hud.update(frameDt, this.tickCount)
     }
 
-    quitToTitle() {
-        this.onQuitToTitle()
+    async quitToTitle() {
+        if (this.quitting) return
+        this.quitting = true
+        this.cancelScheduledSave()
+        try {
+            await this.saveGame()
+            this.onQuitToTitle()
+        } finally {
+            this.quitting = false
+        }
     }
 
     // === 世界 ===
@@ -258,19 +261,15 @@ export class GameScene extends Scene {
         }
     }
 
-    /**
-     * 方块变化 → 音效。
-     * 按“变了什么”驱动，而不是按“谁触发的”，所以植物失去支撑、沙子悬空这类
-     * 连锁反应也会有声音；纯数据搬运（例如沙子转成掉落实体）标记为 silent。
-     */
     private scheduleSave() {
-        if (this.saveTimeout) window.clearTimeout(this.saveTimeout)
+        this.cancelScheduledSave()
         this.saveTimeout = window.setTimeout(() => {
-            this.saveGame()
             this.saveTimeout = null
+            this.autosave()
         }, 2000) // 操作后 2 秒防抖保存
     }
 
+    /** 连锁反应也发声；纯数据搬运和放置撤销不发声。 */
     private onBlockChanged = ({ x, y, z, oldId, newId, cause }: BlockChange) => {
         // silent：数据搬运（沙子转成掉落实体）；rollback：放置没成功
         if (cause === 'silent' || cause === 'rollback') return
