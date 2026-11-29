@@ -4,7 +4,7 @@ import { gameEvents } from '@/core/EventBus'
 import { AABB, moveAABB } from '@/world/phys'
 import {
     GRAVITY, VERTICAL_DRAG, GROUND_DRAG,
-    WALK_ACCEL, SPRINT_ACCEL, FLY_ACCEL, FLY_DRAG, FLY_IDLE_DRAG,
+    WALK_ACCEL, SPRINT_ACCEL, FLY_ACCEL, FLY_SPRINT_ACCEL, FLY_DRAG, FLY_IDLE_DRAG,
     FLY_VERTICAL_ACCEL, FLY_VERTICAL_DRAG,
     JUMP_VELOCITY, MAX_FALL_SPEED,
     PLAYER_WIDTH, PLAYER_HEIGHT, EYE_HEIGHT,
@@ -151,8 +151,8 @@ export class Player {
         // 动态 FOV：疾跑时拉大视野
         const isMoving = Math.abs(this.velocity.x) > 0.02 || Math.abs(this.velocity.z) > 0.02
         let targetFov = 70
-        if (this.isFlying) targetFov = 80
-        else if (this.sprinting && isMoving) targetFov = 85
+        if (this.sprinting && isMoving) targetFov = 85
+        else if (this.isFlying) targetFov = 80
 
         this.camera.fov += (targetFov - this.camera.fov) * 0.15
         this.camera.updateProjectionMatrix()
@@ -207,7 +207,8 @@ export class Player {
 
         if (moving) {
             const length = Math.hypot(forward, right)
-            const accel = flying ? FLY_ACCEL : liquid ? 0.02 : this.sprinting ? SPRINT_ACCEL : WALK_ACCEL
+            const accel = flying ? (this.sprinting ? FLY_SPRINT_ACCEL : FLY_ACCEL)
+                : liquid ? 0.02 : this.sprinting ? SPRINT_ACCEL : WALK_ACCEL
             const sinY = Math.sin(this.yaw)
             const cosY = Math.cos(this.yaw)
             this.velocity.x += ((right / length) * cosY - (forward / length) * sinY) * accel

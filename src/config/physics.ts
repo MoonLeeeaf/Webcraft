@@ -5,7 +5,7 @@
  * - 重力 / 阻尼：`Mob::travel`
  * - 行走 / 飞行速度：`Player::DEFAULT_WALK_SPEED` / `DEFAULT_FLY_SPEED`
  * - 跳跃初速：`Mob::jumpFromGround`（vtable 槽位未反编译，沿用 Java 的 0.42）
- * - 疾跑：0.11.0 没有，按行走的 2.5 倍取
+ * - 疾跑：0.11.0 没有，按普通移动的 1.5 倍取
  */
 
 /** 重力：每 tick 从垂直速度里减掉的值 */
@@ -26,6 +26,8 @@ export const SPRINT_MULTIPLIER = 1.5
 export const SPRINT_ACCEL = WALK_ACCEL * SPRINT_MULTIPLIER
 /** 飞行水平加速度 */
 export const FLY_ACCEL = 0.05
+/** 疾跑飞行的水平加速度 */
+export const FLY_SPRINT_ACCEL = FLY_ACCEL * SPRINT_MULTIPLIER
 /** 飞行时的水平阻尼（有输入） */
 export const FLY_DRAG = AIR_DRAG
 /** 飞行悬停：没有水平输入时额外乘这个数，停得更快 */
