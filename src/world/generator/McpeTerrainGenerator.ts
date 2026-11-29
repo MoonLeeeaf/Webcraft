@@ -4,6 +4,7 @@ import { AIR, BEDROCK, COAL_ORE, DIAMOND_ORE, DIRT, GOLD_ORE, GRASS_BLOCK, GRAVE
 import { PerlinOctaves, TerrainRandom } from './PerlinOctaves'
 import type { ChunkTerrain, TerrainVersion } from './terrainTypes'
 import { BIOME, BIOME_TERRAIN, McpeBiomeSource } from './McpeBiomeSource'
+import { McpeCaveCarver } from './McpeCaveCarver'
 
 const SEA = 63
 const LEVELS = 17
@@ -25,6 +26,8 @@ export class McpeTerrainGenerator implements ChunkTerrain {
     private readonly climate: PerlinOctaves
     private readonly biomes?: McpeBiomeSource
     private readonly riversAndCoasts: boolean
+    private readonly caves?: McpeCaveCarver
+    private readonly carvedColumns = new Map<string, Uint32Array>()
     private readonly columns = new Map<string, Uint32Array>()
     private readonly lattice = new Map<string, Float64Array>()
 
@@ -35,8 +38,9 @@ export class McpeTerrainGenerator implements ChunkTerrain {
         this.blend = new PerlinOctaves(random, 8)
         this.depth = new PerlinOctaves(random, 16)
         this.climate = new PerlinOctaves(random, 4)
-        this.riversAndCoasts = version === 'mcpe-0.11-v3'
+        this.riversAndCoasts = version === 'mcpe-0.11-v3' || version === 'mcpe-0.11-v4'
         if (version !== 'mcpe-0.11-v1') this.biomes = new McpeBiomeSource(seed, this.riversAndCoasts)
+        if (version === 'mcpe-0.11-v4') this.caves = new McpeCaveCarver(seed)
     }
 
     private hash(x: number, y: number, z: number, salt: number): number {
@@ -121,8 +125,15 @@ export class McpeTerrainGenerator implements ChunkTerrain {
         return remember(this.columns, key, column, 8192)
     }
 
+    private finishedGround(x: number, z: number): Uint32Array {
+        if (!this.caves) return this.ground(x, z)
+        const key = `${x},${z}`
+        return this.carvedColumns.get(key) ?? remember(this.carvedColumns, key,
+            this.caves.column(x, z, (wx, wz) => this.ground(wx, wz)), 8192)
+    }
+
     private surface(x: number, z: number) {
-        const column = this.ground(x, z)
+        const column = this.finishedGround(x, z)
         for (let y = WORLD_HEIGHT - 1; y >= 0; y--) if (column[y] !== AIR) return y
         return 0
     }
@@ -133,7 +144,7 @@ export class McpeTerrainGenerator implements ChunkTerrain {
         if (x !== gx * 7 + (h >>> 8) % 7 || z !== gz * 7 + (h >>> 16) % 7) return
         if (this.biomes ? (h & 255) * 100 >= 256 * BIOME_TERRAIN[this.biomes.atBlock(x, z)].trees : h % 4 === 0) return
         const y = this.surface(x, z)
-        if (this.ground(x, z)[y] === GRASS_BLOCK && (Math.abs(x) > 3 || Math.abs(z) > 3)) return { x, y, z, height: 4 + (h >>> 24) % 3 }
+        if (this.finishedGround(x, z)[y] === GRASS_BLOCK && (Math.abs(x) > 3 || Math.abs(z) > 3)) return { x, y, z, height: 4 + (h >>> 24) % 3 }
     }
 
     private ore(x: number, y: number, z: number) {
@@ -152,7 +163,7 @@ export class McpeTerrainGenerator implements ChunkTerrain {
                 const ring = r === 0 ? [[0, 0]] : [[-r, offset], [r, offset], [offset, -r], [offset, r]]
                 for (const [x, z] of ring) {
                     const y = this.surface(x, z)
-                    const ground = this.ground(x, z)[y]
+                    const ground = this.finishedGround(x, z)[y]
                     if ((ground !== GRASS_BLOCK && ground !== SAND && !(this.biomes && ground === STONE)) || y < SEA) continue
                     const safe = ![x - 2, x - 1, x, x + 1, x + 2].some(tx =>
                         [z - 2, z - 1, z, z + 1, z + 2].some(tz => this.tree(tx, tz)))
@@ -170,7 +181,7 @@ export class McpeTerrainGenerator implements ChunkTerrain {
     fillChunk(chunk: Chunk) {
         const bx = chunk.cx * CHUNK_SIZE, by = chunk.cy * CHUNK_SIZE, bz = chunk.cz * CHUNK_SIZE
         for (let x = 0; x < CHUNK_SIZE; x++) for (let z = 0; z < CHUNK_SIZE; z++) {
-            const column = this.ground(bx + x, bz + z)
+            const column = this.finishedGround(bx + x, bz + z)
             for (let y = 0; y < CHUNK_SIZE; y++) {
                 const id = column[by + y]
                 if (id) chunk.set(x, y, z, id === STONE ? this.ore(bx + x, by + y, bz + z) : id)

@@ -106,3 +106,42 @@ test('v3 rivers have a gravel bed and a continuous waterline at chunk boundaries
         assert.equal(at(63), AIR)
     }
 })
+
+test('v4 caves for mimi cross section boundaries without cutting into water or changing old terrain', async () => {
+    const { McpeTerrainGenerator } = await load('generator/McpeTerrainGenerator')
+    const { Chunk } = await load('Chunk')
+    const { AIR, BEDROCK, LAVA, WATER } = await load('blocks/index')
+    const { parseSeed } = await load('seed')
+    const seed = parseSeed('mimi')
+    assert.equal(seed, 3351608)
+    const create = version => new McpeTerrainGenerator(seed, version)
+    const coords = [[-3, 1, 1], [-2, 1, 1], [-3, 0, -3], [-3, 2, -3]]
+    const fill = (gen, pos) => {
+        const chunk = new Chunk(...pos)
+        gen.fillChunk(chunk)
+        return chunk
+    }
+    const gen = create('mcpe-0.11-v4')
+    const carved = coords.map(pos => fill(gen, pos))
+    const reversed = create('mcpe-0.11-v4')
+    assert.deepEqual(coords.slice().reverse().map(pos => fill(reversed, pos).data).reverse(), carved.map(chunk => chunk.data))
+    const previous = create('mcpe-0.11-v3')
+    const base = coords.map(pos => fill(previous, pos))
+    assert.equal(carved[0].get(15, 11, 3), AIR)
+    assert.equal(carved[1].get(0, 11, 3), AIR)
+    assert.notEqual(base[0].get(15, 11, 3), AIR)
+    assert.notEqual(base[1].get(0, 11, 3), AIR)
+    assert.equal(carved[2].get(15, 4, 2), LAVA)
+    assert.equal(base[3].get(15, 15, 0), WATER)
+    for (const [i, chunk] of base.entries()) {
+        for (let j = 0; j < chunk.data.length; j++) {
+            if (chunk.data[j] === BEDROCK || chunk.data[j] === WATER) assert.equal(carved[i].data[j], chunk.data[j])
+        }
+    }
+    const spawn = gen.findSpawn()
+    const x = Math.floor(spawn.x), z = Math.floor(spawn.z)
+    const blockAt = y => fill(gen, [Math.floor(x / 16), Math.floor(y / 16), Math.floor(z / 16)]).get(x & 15, y & 15, z & 15)
+    assert.equal(blockAt(spawn.y), AIR)
+    assert.equal(blockAt(spawn.y + 1), AIR)
+    assert(![AIR, WATER, LAVA].includes(blockAt(spawn.y - 1)))
+})
