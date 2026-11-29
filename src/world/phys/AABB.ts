@@ -8,6 +8,9 @@
 import { HitResult } from './HitResult'
 import { Vec3, Vec3Like } from './Vec3'
 
+// Rebuilding a box from its center can put a touching face a few ULPs past the wall.
+const CONTACT_EPSILON = 1e-9
+
 /** 对应原版：构造/赋值时若为原点处的零体积盒，则 isEmpty() 为 true */
 function computeIsZero(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
     return x0 === 0 && y0 === 0 && z0 === 0 &&
@@ -216,48 +219,24 @@ export class AABB {
 
     /** `c` 沿 X 移动 xa 时的最大安全位移 */
     clipXCollide(c: AABB, xa: number): number {
-        if (c.y1 <= this.y0 || c.y0 >= this.y1) return xa
-        if (c.z1 <= this.z0 || c.z0 >= this.z1) return xa
+        if (c.y1 - this.y0 <= CONTACT_EPSILON || this.y1 - c.y0 <= CONTACT_EPSILON) return xa
+        if (c.z1 - this.z0 <= CONTACT_EPSILON || this.z1 - c.z0 <= CONTACT_EPSILON) return xa
 
-        if (xa > 0 && c.x1 <= this.x0) {
-            const max = this.x0 - c.x1
-            if (max < xa) xa = max
-        }
-        if (xa < 0 && c.x0 >= this.x1) {
-            const max = this.x1 - c.x0
-            if (max > xa) xa = max
-        }
-        return xa
+        return clipMotion(c.x0, c.x1, this.x0, this.x1, xa)
     }
 
     clipYCollide(c: AABB, ya: number): number {
-        if (c.x1 <= this.x0 || c.x0 >= this.x1) return ya
-        if (c.z1 <= this.z0 || c.z0 >= this.z1) return ya
+        if (c.x1 - this.x0 <= CONTACT_EPSILON || this.x1 - c.x0 <= CONTACT_EPSILON) return ya
+        if (c.z1 - this.z0 <= CONTACT_EPSILON || this.z1 - c.z0 <= CONTACT_EPSILON) return ya
 
-        if (ya > 0 && c.y1 <= this.y0) {
-            const max = this.y0 - c.y1
-            if (max < ya) ya = max
-        }
-        if (ya < 0 && c.y0 >= this.y1) {
-            const max = this.y1 - c.y0
-            if (max > ya) ya = max
-        }
-        return ya
+        return clipMotion(c.y0, c.y1, this.y0, this.y1, ya)
     }
 
     clipZCollide(c: AABB, za: number): number {
-        if (c.x1 <= this.x0 || c.x0 >= this.x1) return za
-        if (c.y1 <= this.y0 || c.y0 >= this.y1) return za
+        if (c.x1 - this.x0 <= CONTACT_EPSILON || this.x1 - c.x0 <= CONTACT_EPSILON) return za
+        if (c.y1 - this.y0 <= CONTACT_EPSILON || this.y1 - c.y0 <= CONTACT_EPSILON) return za
 
-        if (za > 0 && c.z1 <= this.z0) {
-            const max = this.z0 - c.z1
-            if (max < za) za = max
-        }
-        if (za < 0 && c.z0 >= this.z1) {
-            const max = this.z1 - c.z0
-            if (max > za) za = max
-        }
-        return za
+        return clipMotion(c.z0, c.z1, this.z0, this.z1, za)
     }
 
     /**
@@ -320,4 +299,12 @@ export class AABB {
     static readonly EMPTY = new AABB(0, 0, 0, 0, 0, 0)
     /** 默认单位盒 0..1 */
     static readonly MIN = new AABB(0, 0, 0, 1, 1, 1)
+}
+
+function clipMotion(min: number, max: number, wallMin: number, wallMax: number, motion: number): number {
+    const gap = motion > 0 ? wallMin - max : min - wallMax
+    if (gap < -CONTACT_EPSILON) return motion
+    // Tiny overlaps count as contact; never reverse the requested movement.
+    const distance = Math.min(Math.abs(motion), Math.max(0, gap))
+    return motion < 0 ? -distance : distance
 }
