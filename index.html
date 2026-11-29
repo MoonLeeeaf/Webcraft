@@ -127,10 +127,27 @@
         }
 
         .mc-button:disabled {
+            position: relative;
+            isolation: isolate;
             cursor: default;
-            color: #aaa;
-            background-position: 0 -132px;
-            filter: brightness(0.65);
+            color: #a0a0a0;
+            background: none;
+        }
+
+        /* GuiButton state 0: same widgets.png row as GuiOptionSlider's track. */
+        .mc-button:disabled::before,
+        .mc-button:disabled::after {
+            content: '';
+            position: absolute;
+            inset: 0 50% 0 0;
+            z-index: -1;
+            background: url('/minecraft/textures/gui/widgets.png') no-repeat 0 -92px / 512px 512px;
+        }
+
+        .mc-button:disabled::after {
+            inset: 0 0 0 50%;
+            /* End the slice at GUI x=200; the atlas is 256 pixels wide. */
+            background-position: right -112px top -92px;
         }
 
         .menu-status {
