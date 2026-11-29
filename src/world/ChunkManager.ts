@@ -55,10 +55,7 @@ export class ChunkManager {
             if (saved) unpackChunk(saved, chunk)
             else this.gen.fillChunk(chunk)
             this.world.installChunk(chunk, !saved)
-            this.rebuildChunk(cx, cy, cz)
-            for (const [dx, dy, dz] of NEIGHBORS) {
-                if (this.world.getChunk(cx + dx, cy + dy, cz + dz)) this.rebuildChunk(cx + dx, cy + dy, cz + dz)
-            }
+            this.markBordersDirty(cx, cy, cz)
             this.failedLoads.delete(key)
         } catch (error) {
             console.error(`Could not load chunk ${key}:`, error)
@@ -68,6 +65,13 @@ export class ChunkManager {
             }
         } finally {
             this.loading.delete(key)
+        }
+    }
+
+    private markBordersDirty(cx: number, cy: number, cz: number) {
+        for (const [dx, dy, dz] of NEIGHBORS) {
+            const chunk = this.world.getChunk(cx + dx, cy + dy, cz + dz)
+            if (chunk) this.world.dirtyChunks.add(this.key(chunk.cx, chunk.cy, chunk.cz))
         }
     }
 
@@ -137,6 +141,8 @@ export class ChunkManager {
             }
             const [ucx, ucy, ucz] = key.split(',').map(Number)
             this.world.removeChunk(ucx, ucy, ucz)
+            this.markBordersDirty(ucx, ucy, ucz)
+            this.world.dirtyChunks.delete(key)
         }
         this.unloadQueue = []
     }
@@ -206,4 +212,4 @@ export class ChunkManager {
     }
 }
 
-const NEIGHBORS = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]]
+const NEIGHBORS = [[0, 0, 0], [-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]]

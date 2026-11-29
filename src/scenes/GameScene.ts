@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { Scene } from '@/core/scene/Scene'
 import { SceneManager } from '@/core/scene/SceneManager'
 import { Renderer } from '@/render/Renderer'
+import { BlockParticles } from '@/render/BlockParticles'
 import { World, type BlockChange } from '@/world/World'
 import { TerrainGenerator } from '@/world/generator/TerrainGenerator'
 import { ChunkManager } from '@/world/ChunkManager'
@@ -36,6 +37,7 @@ export class GameScene extends Scene {
     private world!: World
     private chunkManager!: ChunkManager
     private entities!: EntityManager
+    private particles!: BlockParticles
     private player!: Player
     private hud!: HudLayer
     private highlightMesh!: THREE.LineSegments
@@ -71,6 +73,7 @@ export class GameScene extends Scene {
         this.chunkManager = new ChunkManager(this.world, new TerrainGenerator(saveData.seed), this.renderer,
             key => SaveManager.readChunk(this.session.id, key))
         this.entities = new EntityManager(this.renderer)
+        this.particles = new BlockParticles(this.renderer, this.world)
 
         this.player = new Player(this.world, this.renderer.camera)
         this.player.position.set(saveData.playerPosition.x, saveData.playerPosition.y, saveData.playerPosition.z)
@@ -132,6 +135,7 @@ export class GameScene extends Scene {
 
         this.hud?.dispose()
         this.entities?.dispose()
+        this.particles?.dispose()
         this.chunkManager?.dispose()
         this.destroyHighlight()
         this.player?.dispose()
@@ -182,8 +186,10 @@ export class GameScene extends Scene {
 
         if (!this.paused) {
             this.chunkManager.update(this.player.position.x, this.player.position.z)
+            this.world.lighting.process()
             this.rebuildDirtyChunks()
             this.updateHighlight()
+            this.particles.update(frameDt / 1000)
         }
 
         this.renderer.render()
@@ -207,11 +213,13 @@ export class GameScene extends Scene {
     private rebuildDirtyChunks() {
         if (this.world.dirtyChunks.size === 0) return
 
+        let remaining = 6
         for (const key of this.world.dirtyChunks) {
+            if (remaining-- === 0) break
+            this.world.dirtyChunks.delete(key)
             const [cx, cy, cz] = key.split(',').map(Number)
             this.chunkManager.rebuildChunk(cx, cy, cz)
         }
-        this.world.dirtyChunks.clear()
     }
 
     private createHighlight() {
@@ -292,7 +300,10 @@ export class GameScene extends Scene {
 
         if (oldId !== 0) {
             const oldBlock = registry.get(oldId)
-            if (oldBlock) this.sounds.playBlockBreak(oldBlock.breakSound, at)
+            if (oldBlock) {
+                this.sounds.playBlockBreak(oldBlock.breakSound, at)
+                if (newId === AIR) this.particles.burst(oldBlock.getMaterial('side').key, at.x, at.y, at.z)
+            }
         }
         if (newId !== 0 && cause === 'player-place') {
             const newBlock = registry.get(newId)

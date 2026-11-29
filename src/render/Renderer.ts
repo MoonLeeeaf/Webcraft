@@ -25,11 +25,6 @@ export class Renderer {
             70, container.clientWidth / container.clientHeight, 0.1, 500
         )
 
-        const sun = new THREE.DirectionalLight(0xffffff, 1.0)
-        sun.position.set(50, 100, 30)
-        this.scene.add(sun)
-        this.scene.add(new THREE.AmbientLight(0xffffff, 0.8))
-
         window.addEventListener('resize', this.onResize)
     }
 
@@ -65,7 +60,7 @@ export class Renderer {
             new THREE.TextureLoader().load(url, (texture) => {
                 this.applyTextureSettings(texture)
 
-                const mat = new THREE.MeshLambertMaterial({
+                const mat = new THREE.MeshBasicMaterial({
                     map: texture,
                     vertexColors: true,
                     side: desc.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
@@ -120,7 +115,7 @@ export class Renderer {
                 const texture = new THREE.CanvasTexture(canvas)
                 this.applyTextureSettings(texture)
 
-                const mat = new THREE.MeshLambertMaterial({
+                const mat = new THREE.MeshBasicMaterial({
                     map: texture,
                     vertexColors: true,
                     side: THREE.FrontSide,
@@ -180,7 +175,7 @@ export class Renderer {
         texture.minFilter = THREE.NearestFilter
         texture.wrapS = THREE.RepeatWrapping
         texture.wrapT = THREE.RepeatWrapping
-        return new THREE.MeshLambertMaterial({ map: texture, vertexColors: true })
+        return new THREE.MeshBasicMaterial({ map: texture, vertexColors: true })
     }
 
     addChunkMesh(cx: number, cy: number, cz: number, geometries: Map<string, THREE.BufferGeometry>) {

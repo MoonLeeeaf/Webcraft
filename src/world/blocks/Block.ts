@@ -54,6 +54,8 @@ export interface BlockOptions {
      * 0 表示瞬间破坏（花草），其余为挖掘耗时系数。
      */
     hardness?: number
+    /** Emitted voxel light (0–15). */
+    lightEmission?: number
 }
 
 // 引入 World 的类型（暂时用 any 避免循环依赖，或者你从 world 导入）
@@ -87,6 +89,7 @@ export abstract class Block {
     breakSound: DigSoundGroup
     /** 硬度：< 0 不可破坏，0 瞬间破坏，> 0 供以后的生存挖掘计时使用 */
     hardness: number
+    readonly lightEmission: number
     /** 方块局部坐标碰撞箱；不填则按 solid 生成整格或无碰撞 */
     protected readonly collisionBoxes?: readonly BlockBox[]
     /** 方块局部坐标选取箱；不填则复用碰撞箱或回退整格 */
@@ -100,6 +103,7 @@ export abstract class Block {
         this.sound = options.sound ?? 'stone'
         this.breakSound = options.breakSound ?? this.sound
         this.hardness = options.hardness ?? 1
+        this.lightEmission = Math.max(0, Math.min(15, Math.floor(options.lightEmission ?? 0)))
         this.collisionBoxes = options.collisionBoxes
         this.selectionBoxes = options.selectionBoxes
     }

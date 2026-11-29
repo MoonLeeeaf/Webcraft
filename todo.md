@@ -74,6 +74,11 @@
 - [ ] 其余音效：脚步声（`sounds/step/` 有独立素材）、落入水中等
 - [x] 设置页音量滑条：`SoundManager.setVolume` 已就位，接入滑条并持久化到设置库
 
+## 粒子与光照
+
+- [x] 方块破坏粒子：从方块贴图取碎片，受重力、碰撞和所在位置的光照影响
+- [x] 天空光和方块光（0–15）：跨区块传播，区块加载/卸载和方块改动触发更新；萤石提供方块光
+
 ## 设置与 GUI 控件（进行中）
 
 - [x] 设置统一存 IndexedDB：数据库 `Webcraft_settings`、仓库 `settings`，一个键一条记录，启动时读入内存（`src/settings/SettingsStore.ts`）

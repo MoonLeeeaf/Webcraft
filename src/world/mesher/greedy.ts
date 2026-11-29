@@ -4,6 +4,7 @@ import { registry } from '@/world/BlockRegistry'
 import { Chunk } from '@/world/Chunk'
 import { World } from '@/world/World'
 import type { BlockAxis } from '@/world/blocks/Block'
+import { lightBrightness } from '@/world/VoxelLighting'
 
 const FACE_LIGHT: Record<string, number> = {
     '1,0,0': 0.85, '-1,0,0': 0.85,  // 左右侧面
@@ -17,7 +18,7 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
     }>()
 
     const pos = [0, 0, 0]
-    const mask = new Float64Array(CHUNK_SIZE * CHUNK_SIZE) // exact 32-bit ID + 8-bit data
+    const mask = new Float64Array(CHUNK_SIZE * CHUNK_SIZE) // exact 32-bit ID + state byte + light byte
     const baseX = chunk.cx * CHUNK_SIZE
     const baseY = chunk.cy * CHUNK_SIZE
     const baseZ = chunk.cz * CHUNK_SIZE
@@ -49,6 +50,7 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                         groups.set(texName, { positions: [], normals: [], colors: [], uvs: [], indices: [], vertCount: 0 })
                     }
                     const data = groups.get(texName)!
+                    const light = lightBrightness(world.lighting.sample(baseX + x, baseY + y, baseZ + z), 1, def.lightEmission)
 
                     // 生成十字交叉面（两个对角线平面）
                     // 稍微内缩 0.1 避免与旁边方块完全贴边（视效更好）
@@ -75,7 +77,7 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                             data.positions.push(order[k][0], order[k][1], order[k][2])
                             // 十字面法线向上，因为我们要开启材质双面渲染
                             data.normals.push(0, 1, 0)
-                            data.colors.push(1, 1, 1) // 花草默认全亮，不参与方向光
+                            data.colors.push(light, light, light)
                             data.uvs.push(uvOrder[k][0], uvOrder[k][1])
                         }
 
@@ -116,7 +118,8 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                                 if (!registry.isOpaque(neighborId)) {
                                     // 玻璃等 cullSame 方块：和同种方块相邻时不出面，避免内部重叠
                                     if (!(def.cullSame && neighborId === id)) {
-                                        faceType = id * 256 + chunk.getBlockData(pos[0], pos[1], pos[2])
+                                        const light = world.lighting.sample(baseX + neighbor[0], baseY + neighbor[1], baseZ + neighbor[2])
+                                        faceType = id * 65536 + chunk.getBlockData(pos[0], pos[1], pos[2]) * 256 + light
                                     }
                                 }
                             }
@@ -144,8 +147,8 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                             h++
                         }
 
-                        const def = registry.get(Math.floor(c / 256))!
-                        const blockData = c % 256
+                        const def = registry.get(Math.floor(c / 65536))!
+                        const blockData = Math.floor(c / 256) % 256
 
                         const matDesc = def.getFaceMaterial(d, dir, blockData)
                         const texName = matDesc.key
@@ -158,7 +161,7 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                         const nx = [0, 0, 0]
                         nx[d] = dir
 
-                        const light = FACE_LIGHT[`${nx[0]},${nx[1]},${nx[2]}`]
+                        const light = lightBrightness(c % 256, FACE_LIGHT[`${nx[0]},${nx[1]},${nx[2]}`], def.lightEmission)
                         const r = light
                         const g = light
                         const b = light

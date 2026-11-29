@@ -4,6 +4,7 @@ import { AABB } from '@/world/phys'
 import { registry } from './BlockRegistry'
 import type { BlockChangeCause } from './blocks/Block'
 import { packChunk, type PackedChunk } from '@/save/ChunkCodec'
+import { VoxelLighting } from './VoxelLighting'
 
 export interface BlockChange {
     x: number
@@ -21,6 +22,7 @@ export class World {
 
     // 【新增】记录所有被修改过、需要重建网格的区块 key
     public dirtyChunks = new Set<string>()
+    readonly lighting = new VoxelLighting(this)
 
     /**
      * 方块变化后的回调（包含连锁反应产生的变化）。
@@ -50,12 +52,15 @@ export class World {
     removeChunk(cx: number, cy: number, cz: number): void {
         const key = this.key(cx, cy, cz)
         this.captureChunk(key)
+        const chunk = this.chunks.get(key)
         this.chunks.delete(key)
+        if (chunk) this.lighting.remove(chunk)
     }
 
     installChunk(chunk: Chunk, generated: boolean) {
         const key = this.key(chunk.cx, chunk.cy, chunk.cz)
         this.chunks.set(key, chunk)
+        this.lighting.install(chunk)
         if (generated) this.unsavedChunks.add(key)
     }
 
@@ -154,6 +159,7 @@ export class World {
         if (oldId === id && c.getBlockData(lx, ly, lz) === data) return false
 
         c.set(lx, ly, lz, id, data)
+        if (oldId !== id) this.lighting.changed(c, lx, ly, lz)
         this.unsavedChunks.add(this.key(cx, cy, cz))
 
         // 【关键】把当前区块（以及接壤的邻居）标脏

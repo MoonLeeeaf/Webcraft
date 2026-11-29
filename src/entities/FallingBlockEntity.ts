@@ -3,8 +3,10 @@ import { Entity } from './Entity'
 import { World } from '@/world/World'
 import { registry } from '@/world/BlockRegistry'
 import { Renderer } from '@/render/Renderer'
+import { lightBrightness } from '@/world/VoxelLighting'
 
 export class FallingBlockEntity extends Entity {
+    private readonly material: THREE.MeshBasicMaterial
     private blockId: number
     private onLanded: (x: number, y: number, z: number, id: number) => void
 
@@ -31,7 +33,8 @@ export class FallingBlockEntity extends Entity {
         const mat = renderer.getMaterial(desc.key)
         
         // 为了防止顶点颜色在实体上发黑，这里克隆一下材质
-        const entityMat = (mat as THREE.MeshLambertMaterial).clone()
+        const entityMat = (mat as THREE.MeshBasicMaterial).clone()
+        this.material = entityMat
         entityMat.vertexColors = false
         entityMat.color.setHex(0xffffff)
 
@@ -67,5 +70,7 @@ export class FallingBlockEntity extends Entity {
             this.position.y + 0.5,
             this.position.z
         )
+        this.material.color.setScalar(lightBrightness(this.world.lighting.sample(
+            Math.floor(this.position.x), Math.floor(this.position.y + 0.5), Math.floor(this.position.z))))
     }
 }

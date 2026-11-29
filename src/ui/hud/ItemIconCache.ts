@@ -38,11 +38,13 @@ export class ItemIconCache {
 
         let geo: THREE.BufferGeometry
 
-        const desc = block.getMaterial('side')
-        const baseMat = this.gameRenderer.getMaterial(desc.key) as THREE.MeshLambertMaterial
-        const mat = baseMat.clone()
-        mat.vertexColors = false
-        mat.needsUpdate = true
+        const makeMaterial = (face: 'side' | 'top' | 'bottom') => {
+            const source = this.gameRenderer.getMaterial(block.getMaterial(face).key) as THREE.MeshBasicMaterial
+            return new THREE.MeshLambertMaterial({ map: source.map, color: source.color, side: source.side,
+                alphaTest: source.alphaTest, transparent: source.transparent, depthWrite: source.depthWrite })
+        }
+        const side = makeMaterial('side')
+        const materials = block.renderType === 'CROSS' ? [side] : [side, makeMaterial('top'), makeMaterial('bottom')]
 
         if (block.renderType === 'CROSS') {
             geo = new THREE.PlaneGeometry(1.6, 1.6)
@@ -54,7 +56,7 @@ export class ItemIconCache {
             this.iconCamera.lookAt(0, 0, 0)
         }
 
-        const mesh = new THREE.Mesh(geo, mat)
+        const mesh = new THREE.Mesh(geo, materials.length === 1 ? side : [side, side, materials[1], materials[2], side, side])
         mesh.rotation.x = Math.PI / 6
         mesh.rotation.y = -Math.PI / 4
 
@@ -63,7 +65,7 @@ export class ItemIconCache {
 
         this.iconScene.remove(mesh)
         geo.dispose()
-        mat.dispose()
+        materials.forEach(material => material.dispose())
 
         const url = this.iconRenderer.domElement.toDataURL('image/png')
         this.icons.set(blockId, url)
