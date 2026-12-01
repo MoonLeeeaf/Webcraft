@@ -104,7 +104,7 @@ export function meshChunk(world: World, chunk: Chunk): Map<string, THREE.BufferG
                                 p[u] = s ? max[u] : min[u]
                                 p[v] = t ? max[v] : min[v]
                                 if (axis !== 1) p[1] = Math.max(lowerSide, p[1])
-                                group.uvs.push(...def.getModelUV(axis, dir, state, p[0], p[1], p[2]))
+                                group.uvs.push(...def.getModelUV(axis, dir, state, p[0], p[1], p[2], box))
                                 def.transformModelVertex(state, p)
                                 group.positions.push(x + p[0], y + p[1], z + p[2])
                                 group.normals.push(...normal)

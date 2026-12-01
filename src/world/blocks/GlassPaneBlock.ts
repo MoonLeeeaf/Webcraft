@@ -6,7 +6,6 @@ import { registry } from '../BlockRegistry'
 
 const CENTER = box16(7, 0, 7, 9, 16, 9)
 const ARM = box16(7, 0, 0, 9, 16, 7)
-const STRAIGHT = box16(7, 0, 0, 9, 16, 16)
 
 export class GlassPaneBlock extends ShapedBlock {
     constructor() {
@@ -23,13 +22,29 @@ export class GlassPaneBlock extends ShapedBlock {
 
     getModelBoxes(_data: number, context?: ShapeContext) {
         const arms = connections(context, (id, data) => id === this.id || fullWall(id, data) || registry.get(id) instanceof GlassBlock)
-        // A straight run needs one continuous glass face, not a separate edge-textured post.
-        if (arms.length === 2 && arms[1] - arms[0] === 2) return [turnBox(STRAIGHT, arms[0])]
         return [CENTER, ...arms.map(direction => turnBox(ARM, direction))]
     }
 
     getFaceMaterial(axis: BlockAxis, direction: number, data: number, box?: BlockBox) {
-        if (box && axis !== 1 && (axis === 0 ? box.z1 - box.z0 : box.x1 - box.x0) === 2 / 16) return this.getMaterial('top')
+        // Java's pane_post + pane_noside use glass on the exposed center
+        // faces. Only the horizontal surfaces and the outer arm caps use edge.
+        if (box && box !== CENTER && axis !== 1 &&
+            (axis === 0 ? box.z1 - box.z0 : box.x1 - box.x0) === 2 / 16) return this.getMaterial('top')
         return super.getFaceMaterial(axis, direction, data)
+    }
+
+    getModelUV(axis: BlockAxis, direction: number, data: number, x: number, y: number, z: number, box?: BlockBox): readonly [number, number] {
+        if (axis === 1 && box && box.x1 - box.x0 > box.z1 - box.z0) {
+            // The edge texture is opaque only in its two center columns.
+            // Rotate the UVs with east/west arms so U still spans their thickness.
+            return [z, 1 - x]
+        }
+        const material = this.getFaceMaterial(axis, direction, data, box)
+        if (material.key === 'glass_pane_side') {
+            // Use the same texture coordinate at the center/arm joint. This
+            // maps the Java side and side_alt strips without a visible seam.
+            return [axis === 0 ? 1 - z : x, y]
+        }
+        return super.getModelUV(axis, direction, data, x, y, z)
     }
 }

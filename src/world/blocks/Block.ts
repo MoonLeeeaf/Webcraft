@@ -196,7 +196,7 @@ export abstract class Block {
 
     transformModelVertex(_data: number, _vertex: number[]) { }
 
-    getModelUV(axis: BlockAxis, _direction: number, _data: number, x: number, y: number, z: number): readonly [number, number] {
+    getModelUV(axis: BlockAxis, _direction: number, _data: number, x: number, y: number, z: number, _box?: BlockBox): readonly [number, number] {
         return [axis === 0 ? z : x, axis === 1 ? z : y]
     }
 }
