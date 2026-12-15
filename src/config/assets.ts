@@ -10,11 +10,12 @@
  * vite.config.ts 把 publicDir 指向仓库根目录的 assets/，
  * 因此开发服务器与构建产物的运行时 URL 形如 /minecraft/textures/...。
  */
-export const BLOCK_TEXTURES = '/minecraft/textures/blocks'
-export const GUI_TEXTURES = '/minecraft/textures/gui'
+const MINECRAFT_ASSETS = `${import.meta.env.BASE_URL}minecraft`
+export const BLOCK_TEXTURES = `${MINECRAFT_ASSETS}/textures/blocks`
+export const GUI_TEXTURES = `${MINECRAFT_ASSETS}/textures/gui`
 /** 主菜单全景图的 6 个面（panorama_0-5.png） */
 export const PANORAMA_TEXTURES = `${GUI_TEXTURES}/title/background`
-export const SOUNDS = '/minecraft/sounds'
+export const SOUNDS = `${MINECRAFT_ASSETS}/sounds`
 export const DIG_SOUNDS = `${SOUNDS}/dig`
 export const RANDOM_SOUNDS = `${SOUNDS}/random`
 
