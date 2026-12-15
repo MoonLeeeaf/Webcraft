@@ -333,54 +333,147 @@
             user-select: none;
         }
 
-        .creative-panel {
-            --slot: clamp(22px, 8vw, 36px);
-            display: grid;
-            gap: 6px;
-            width: max-content;
-            padding: 8px;
-            background: #c6c6c6;
-            color: #404040;
-            border: 2px solid #141414;
-            box-shadow: inset 2px 2px #fff, inset -2px -2px #555;
+        .creative-frame {
+            --gui: min(2px, calc((100vw - 16px) / 195), calc((100dvh - 16px) / 194));
+            --creative-tabs: url('/minecraft/textures/gui/container/creative_inventory/tabs.png');
+            --atlas-size: calc(256 * var(--gui)) calc(256 * var(--gui));
+            width: calc(195 * var(--gui));
+            padding-top: calc(28 * var(--gui));
         }
 
-        .creative-panel header, .creative-panel footer {
+        .creative-panel {
+            position: relative;
+            isolation: isolate;
+            height: calc(136 * var(--gui));
+            color: #404040;
+            image-rendering: pixelated;
+        }
+
+        .creative-panel::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            background: url('/minecraft/textures/gui/container/creative_inventory/tab_items.png') 0 0 / var(--atlas-size) no-repeat;
+            pointer-events: none;
+        }
+
+        .creative-panel--search::before {
+            background-image: url('/minecraft/textures/gui/container/creative_inventory/tab_item_search.png');
+        }
+
+        .creative-tab {
+            --tab-u: 0;
+            --tab-v: 0;
+            position: absolute;
+            top: calc(-28 * var(--gui));
+            width: calc(28 * var(--gui));
+            height: calc(32 * var(--gui));
+            background: var(--creative-tabs) calc(var(--tab-u) * var(--gui)) calc(var(--tab-v) * var(--gui)) / var(--atlas-size) no-repeat;
+            z-index: -2;
+            border: 0;
+            cursor: pointer;
+        }
+
+        .creative-tab[aria-pressed="true"] { --tab-v: -32; z-index: 1; }
+        .creative-tab--blocks { left: 0; }
+        .creative-tab--search { --tab-u: -140; right: 0; }
+        .creative-tab img, .creative-tab--search::after {
+            position: absolute;
+            left: calc(6 * var(--gui));
+            top: calc(9 * var(--gui));
+            width: calc(16 * var(--gui));
+            height: calc(16 * var(--gui));
+            pointer-events: none;
+        }
+        .creative-tab--search::after {
+            content: '';
+            background: url('/minecraft/textures/items/compass_00.png') center / contain no-repeat;
+        }
+
+        .creative-panel header, .creative-frame footer {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 6px;
+            gap: 4px;
             min-width: 0;
         }
 
-        .creative-panel footer { font-size: 12px; }
-        .creative-panel footer span { min-width: 0; overflow-wrap: anywhere; }
-        .creative-panel header button, .creative-panel footer button { padding: 2px 6px; }
-        .creative-panel input[type="search"] { width: 100%; font: inherit; padding: 2px 4px; }
-        .creative-catalog { display: grid; grid-template-columns: auto 14px; gap: 4px; }
-        .creative-catalog input[type="range"] {
-            width: 14px;
+        .creative-panel header {
+            position: absolute;
+            inset: calc(5 * var(--gui)) calc(5 * var(--gui)) auto calc(8 * var(--gui));
+            height: calc(11 * var(--gui));
+            font-size: calc(8 * var(--gui));
+        }
+        .creative-panel header strong { font-weight: normal; }
+        .creative-panel header button { border: 0; background: transparent; cursor: pointer; font-size: inherit; }
+        .creative-frame footer { margin-top: 5px; color: white; font-size: calc(7 * var(--gui)); }
+        .creative-frame footer span { min-width: 0; overflow-wrap: anywhere; }
+        .creative-frame footer button { padding: 2px 6px; font-size: inherit; }
+        .creative-panel input[type="search"] {
+            position: absolute;
+            top: calc(6 * var(--gui));
+            left: calc(82 * var(--gui));
+            width: calc(80 * var(--gui));
+            height: calc(9 * var(--gui));
+            background: transparent;
+            border: 0;
+            color: white;
+            font: inherit;
+            font-size: calc(8 * var(--gui));
+        }
+        .creative-scrollbar {
+            position: absolute;
+            top: calc(18 * var(--gui));
+            left: calc(175 * var(--gui));
+            width: calc(12 * var(--gui));
+            height: calc(110 * var(--gui));
+        }
+        .creative-scrollbar input {
+            position: absolute;
+            inset: 0;
+            width: 100%;
             height: 100%;
+            margin: 0;
             writing-mode: vertical-lr;
             direction: ltr;
-            accent-color: #777;
+            opacity: 0;
+            touch-action: none;
+            cursor: ns-resize;
         }
-        .creative-grid { display: grid; grid-template-columns: repeat(9, var(--slot)); }
-        .creative-catalog .creative-grid { touch-action: none; }
+        .creative-scroll-thumb {
+            position: absolute;
+            top: calc(var(--scroll-offset, 0) * var(--gui));
+            width: 100%;
+            height: calc(15 * var(--gui));
+            background: var(--creative-tabs) calc(-232 * var(--gui)) 0 / var(--atlas-size) no-repeat;
+            pointer-events: none;
+        }
+        .creative-scrollbar input:disabled + span { background-position-x: calc(-244 * var(--gui)); }
+        .creative-scrollbar input:focus-visible + span { outline: 2px solid white; }
+        .creative-grid {
+            position: absolute;
+            left: calc(9 * var(--gui));
+            display: grid;
+            grid-template-columns: repeat(9, calc(16 * var(--gui)));
+            gap: calc(2 * var(--gui));
+        }
+        .creative-catalog .creative-grid { top: calc(18 * var(--gui)); touch-action: none; }
+        .creative-hotbar { top: calc(112 * var(--gui)); }
         .creative-slot {
             display: grid;
             place-items: center;
-            width: var(--slot);
-            height: var(--slot);
-            background: #8b8b8b;
-            border: 2px solid;
-            border-color: #373737 #fff #fff #373737;
+            width: calc(16 * var(--gui));
+            height: calc(16 * var(--gui));
+            background: transparent;
+            border: 0;
+            padding: 0;
             cursor: pointer;
         }
         .creative-slot:disabled { cursor: default; }
-        .creative-slot:enabled:hover, .creative-slot:focus-visible { background: #bbb; }
-        .creative-slot img, .creative-cursor { width: 88%; height: 88%; pointer-events: none; }
-        .creative-cursor { position: fixed; z-index: 1; width: 32px; height: 32px; }
+        .creative-slot:enabled:hover, .creative-slot:focus-visible { background: #fff7; }
+        .creative-slot img { width: 100%; height: 100%; pointer-events: none; }
+        .creative-cursor { position: fixed; z-index: 2; width: 32px; height: 32px; pointer-events: none; }
         .creative-cursor--touch { display: none; }
     </style>
 </head>

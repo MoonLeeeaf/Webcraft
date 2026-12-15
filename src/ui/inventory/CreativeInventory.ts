@@ -2,6 +2,7 @@ import { registry } from '@/world/BlockRegistry'
 import { DoublePlantUpperBlock } from '@/world/blocks/DoublePlantUpperBlock'
 import type { Hotbar } from '@/ui/hud/Hotbar'
 import type { ItemIconCache } from '@/ui/hud/ItemIconCache'
+import { BLOCK_TEXTURES } from '@/config/assets'
 
 const COLUMNS = 9
 const ROWS = 5
@@ -13,6 +14,7 @@ export class CreativeInventory {
     private readonly grid = document.createElement('div')
     private readonly hotbarRow = document.createElement('div')
     private readonly scroll = document.createElement('input')
+    private readonly scrollThumb = document.createElement('span')
     private readonly cursor = document.createElement('img')
     private readonly status = document.createElement('span')
     private readonly catalog = registry.getAllBlocks().filter(block => block.id !== 0 && !(block instanceof DoublePlantUpperBlock))
@@ -28,13 +30,17 @@ export class CreativeInventory {
 
         const panel = document.createElement('div')
         panel.className = 'creative-panel'
+        const frame = document.createElement('div')
+        frame.className = 'creative-frame'
         const header = document.createElement('header')
         const title = document.createElement('strong')
-        title.textContent = 'Creative Inventory'
-        header.append(title, this.button('×', 'Close inventory', close))
+        title.textContent = 'Building Blocks'
+        const closeButton = this.button('×', 'Close inventory', close)
+        header.append(title, closeButton)
 
         this.search.type = 'search'
         this.search.placeholder = 'Search blocks…'
+        this.search.maxLength = 50
         this.search.setAttribute('aria-label', 'Search blocks')
         this.search.addEventListener('input', () => {
             const query = this.search.value.trim().toLowerCase().replaceAll(' ', '_')
@@ -42,6 +48,30 @@ export class CreativeInventory {
             this.scroll.value = '0'
             this.renderCatalog()
         })
+
+        const setTab = (searching: boolean) => {
+            panel.classList.toggle('creative-panel--search', searching)
+            blocksTab.setAttribute('aria-pressed', String(!searching))
+            searchTab.setAttribute('aria-pressed', String(searching))
+            title.textContent = searching ? 'Search Items' : 'Building Blocks'
+            this.search.hidden = !searching
+            this.search.value = ''
+            this.results = this.catalog
+            this.scroll.value = '0'
+            this.renderCatalog()
+            if (searching) this.search.focus()
+        }
+        const blocksTab = this.button('', 'Building Blocks', () => setTab(false))
+        blocksTab.className = 'creative-tab creative-tab--blocks'
+        blocksTab.setAttribute('aria-pressed', 'true')
+        const brick = document.createElement('img')
+        brick.src = `${BLOCK_TEXTURES}/brick.png`
+        brick.alt = ''
+        blocksTab.append(brick)
+        const searchTab = this.button('', 'Search Items', () => setTab(true))
+        searchTab.className = 'creative-tab creative-tab--search'
+        searchTab.setAttribute('aria-pressed', 'false')
+        this.search.hidden = true
 
         const catalog = document.createElement('div')
         catalog.className = 'creative-catalog'
@@ -52,7 +82,12 @@ export class CreativeInventory {
         this.scroll.value = '0'
         this.scroll.setAttribute('aria-label', 'Catalog scroll')
         this.scroll.addEventListener('input', () => this.renderCatalog())
-        catalog.append(this.grid, this.scroll)
+        const scrollbar = document.createElement('div')
+        scrollbar.className = 'creative-scrollbar'
+        this.scrollThumb.className = 'creative-scroll-thumb'
+        this.scrollThumb.setAttribute('aria-hidden', 'true')
+        scrollbar.append(this.scroll, this.scrollThumb)
+        catalog.append(this.grid, scrollbar)
         catalog.addEventListener('wheel', event => {
             if (!event.deltaY || this.scroll.disabled) return
             event.preventDefault()
@@ -86,11 +121,12 @@ export class CreativeInventory {
         this.status.setAttribute('role', 'status')
         const discard = this.button('Discard', 'Discard held block', () => this.setHeld(0))
         footer.append(this.status, discard)
-        panel.append(header, this.search, catalog, this.hotbarRow, footer)
+        panel.append(blocksTab, searchTab, header, this.search, catalog, this.hotbarRow)
+        frame.append(panel, footer)
 
         this.cursor.className = 'creative-cursor'
         this.cursor.alt = ''
-        this.root.append(panel, this.cursor)
+        this.root.append(frame, this.cursor)
         this.root.addEventListener('pointermove', this.moveCursor)
         this.root.addEventListener('pointerdown', this.moveCursor)
         this.root.addEventListener('contextmenu', event => event.preventDefault())
@@ -151,7 +187,9 @@ export class CreativeInventory {
         const max = Math.max(0, Math.ceil(this.results.length / COLUMNS) - ROWS)
         this.scroll.max = String(max)
         this.scroll.disabled = !max
-        const offset = Number(this.scroll.value) * COLUMNS
+        const row = Number(this.scroll.value)
+        this.scrollThumb.style.setProperty('--scroll-offset', String(max ? Math.floor(95 * row / max) : 0))
+        const offset = row * COLUMNS
         this.grid.replaceChildren(...Array.from({ length: COLUMNS * ROWS }, (_, index) => {
             const block = this.results[offset + index]
             if (!block) return this.slot(0, 'Empty catalog slot')
